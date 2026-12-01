@@ -4,6 +4,8 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ## [Unreleased]
 
+## [1.3.1] 2026-12-01
+
 ### Fixed
 
 - A short dictation could be typed twice. Under 14 seconds Senti shrinks whisper's audio window for
