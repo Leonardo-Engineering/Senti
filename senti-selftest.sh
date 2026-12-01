@@ -1190,6 +1190,27 @@ case "$O1|$O3" in "Um, quiero um café."*"|Bom, um dia."*) ok "outside English, 
 O4="$(FAKE_LEN=41.500000 say_as en 'Long words.')"; TS1="$(/usr/bin/grep -c '^no_timestamps=false$' "$CARGS" 2>/dev/null || true)"; CX1="$(/usr/bin/grep -c '^audio_ctx=' "$CARGS" 2>/dev/null || true)"
 O5="$(say_as en 'Short words.')";                    TS2="$(/usr/bin/grep -c '^no_timestamps=false$' "$CARGS" 2>/dev/null || true)"
 [ "$TS1" = "1" ] && [ "$CX1" = "0" ] && [ "$TS2" = "0" ] && ok "a dictation of 25 s or more asks whisper for timestamps, so no sentence is skipped at a 30 s boundary" || bad "timestamps on long clips: long=$TS1 (audio_ctx $CX1) short=$TS2"
+# Repeat guard: a stand-in server that doubles the sentence only when the request carries audio_ctx
+# (the short-clip window looped like that on real audio, 1 Dec 2026). A short clip must come back
+# once, from a second request without audio_ctx; a long clip (no audio_ctx) is never asked twice.
+FCURL3="$HOME/.cache/senti/fakecurl3"; CALLS3="$HOME/.cache/senti/curl3-calls.txt"
+/bin/cat > "$FCURL3" <<FAKECURL3
+#!/bin/bash
+ctx=0; for a in "\$@"; do case "\$a" in audio_ctx=*) ctx=1 ;; esac; done
+echo "ctx=\$ctx" >> "$CALLS3"
+if [ "\$ctx" = 1 ]; then printf '%s' "Forward the message to the team. Forward the message to the team."; else printf '%s' "Forward the message to the team."; fi
+FAKECURL3
+/bin/chmod 700 "$FCURL3"
+rep_as() {   # rep_as <clip seconds> → what senti-dictate.sh stop prints with the doubling server
+  : > "$CALLS3"; echo en > "$LP"
+  WF_SOX="$FSOX2" WF_SOUNDS=0 bash "$CFG/senti-dictate.sh" start >/dev/null 2>&1
+  for _i in $(/usr/bin/seq 1 100); do [ -s "$HOME/.cache/senti/capture.wav" ] && break; /bin/sleep 0.1; done
+  FAKE_LEN="$1" WF_SOX="$FSOX2" WF_CURL="$FCURL3" WF_SOUNDS=0 WF_TAIL_MS=0 bash "$CFG/senti-dictate.sh" stop 2>/dev/null
+}
+R1="$(rep_as 6.000000)"; C1="$(/usr/bin/tr '\n' ' ' < "$CALLS3")"
+R2="$(rep_as 20.000000)"; C2="$(/usr/bin/tr '\n' ' ' < "$CALLS3")"
+case "$R1|$C1" in "Forward the message to the team."*"|ctx=1 ctx=0 ") ok "a repeated sentence from the short-clip window is asked again with the full window and typed once" ;; *) bad "repeat guard, short clip: '$R1' (requests: $C1)" ;; esac
+[ "$C2" = "ctx=0 " ] && ok "a clip without the short-clip window is never asked twice" || bad "repeat guard, long clip: requests $C2"
 # Parakeet (optional engine): a stand-in CLI and model. Default off; on only when picked AND
 # present AND the language is one it knows; a failure falls back to the whisper request.
 FPK="$HOME/.cache/senti/fakeparakeet"; FPM="$HOME/.cache/senti/fake-parakeet.bin"; : > "$FPM"

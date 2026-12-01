@@ -4,6 +4,18 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ## [Unreleased]
 
+### Fixed
+
+- A short dictation could be typed twice. Under 14 seconds Senti shrinks whisper's audio window for
+  speed, and on real speech that window sometimes sent whisper into a loop that wrote the whole
+  sentence twice. On one person's real recordings (199 clips under 14 s, 1 Dec 2026) it happened on 1 clip
+  with one project's vocabulary hint and on none with 3 others, and on 3 of 283 clips with no hint.
+  Senti now checks the answer for a repeated sentence or run of 5 or more words and, only then, asks
+  again with the full window, which typed each of those clips once. The full window takes about twice
+  as long (median 882 against 445 ms), so it is not used for every clip; on those recordings the check
+  fired on 1 clip in 199 where nothing was wrong (a phrase said twice, which the full window keeps).
+  Turning on whisper's temperature fallback for the request did not stop the loop.
+
 ## [1.3.0] 2026-11-17
 
 ### Changed
