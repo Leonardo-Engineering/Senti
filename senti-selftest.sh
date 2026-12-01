@@ -1296,9 +1296,11 @@ vc clear >/dev/null 2>&1
 [ ! -e "$HOME/.cache/senti/voicecheck" ] && ok "voice check: clear deletes every recording" || bad "voice check recordings left after clear"
 /bin/rm -f "$VCR" "$VOUT" "$FCURL4"
 # The voice check window (senti.lua): its page allows no network at all, and the menu can open it again.
-VPAGE="$(/usr/bin/awk '/^wf.VOICE_HTML = \[==\[/{f=1} f{print} /^\]==\]/{if(f) exit}' "$SRC/senti.lua")"
-case "$VPAGE" in *"default-src 'none'"*) ok "voice check page: a CSP of default-src 'none' (no request can leave the page)" ;; *) bad "voice check page has no default-src 'none' CSP" ;; esac
-/usr/bin/grep -q 'title = "Voice check…"' "$SRC/senti.lua" && ok "voice check: a menu item opens it again" || bad "voice check menu item missing"
+if [ -f "$SRC/senti.lua" ]; then   # a checkout (CI); the installed copy is checked as init.lua above
+  VPAGE="$(/usr/bin/awk '/^wf.VOICE_HTML = \[==\[/{f=1} f{print} /^\]==\]/{if(f) exit}' "$SRC/senti.lua")"
+  case "$VPAGE" in *"default-src 'none'"*) ok "voice check page: a CSP of default-src 'none' (no request can leave the page)" ;; *) bad "voice check page has no default-src 'none' CSP" ;; esac
+  /usr/bin/grep -q 'title = "Voice check…"' "$SRC/senti.lua" && ok "voice check: a menu item opens it again" || bad "voice check menu item missing"
+fi
 case "$O1|$O3" in "Um, quiero um café."*"|Bom, um dia."*) ok "outside English, 'um' is kept as a word and only uh/erm/hmm are dropped" ;; *) bad "non-English cleanup gave '$O1' and '$O3'" ;; esac
 # Long dictations: the request asks for timestamps from 25 s up (without them whisper skipped
 # whole sentences at each 30 s window), and never for a short clip.
