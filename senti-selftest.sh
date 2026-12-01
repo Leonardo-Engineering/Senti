@@ -1248,7 +1248,7 @@ VA="$(/bin/cat "$VOUT" 2>/dev/null)"
 case "$VA" in *'"accepted": ["Zed"]'*'"dropped": ["Blank", "Boom"]'*) case "$VA" in *'"why": "a repeated sentence"'*) case "$VA" in *'"why": "a take lost its text"'*) ok "voice check: the name that caused the damage is dropped even when listed first (Boom doubles a take, Blank empties one), the good one stays (Zed)" ;; *) bad "voice check: a take that lost its text was not counted: $VA" ;; esac ;; *) bad "voice check: the repeat was not the reason: $VA" ;; esac ;; *) bad "voice check analyze gave: $VA" ;; esac
 case "$VA" in *'"Zed": {"status": "fix", "heard": "zedd", "fix": "zedd"}'*) ok "voice check: the same wrong form in both takes becomes a fix" ;; *) bad "voice check fix decision: $VA" ;; esac
 [ "$LEAK" = 0 ] && ok "voice check: typed names never appear on a command line (ps canary)" || bad "LEAK: a typed name was visible in ps during the voice check"
-SENTI_IN="{\"accept\":[{\"name\":\"Zed\",\"fix\":\"zedd\"},{\"name\":\"Quorbit\",\"fix\":null},{\"name\":\"Quorbit\",\"fix\":null},{\"name\":\"Contrie\",\"fix\":\"country\"},{\"name\":\"Clouds\",\"fix\":\"clouds\"},{\"name\":\"$VCN\",\"fix\":null}]}" vc save >/dev/null 2>&1 & VP=$!
+SENTI_IN="{\"accept\":[{\"name\":\"Zed\",\"fix\":\"zedd\"},{\"name\":\"Quorbit\",\"fix\":null},{\"name\":\"Quorbit\",\"fix\":null},{\"name\":\"Torvane\",\"fix\":\"country\"},{\"name\":\"Clouds\",\"fix\":\"clouds\"},{\"name\":\"$VCN\",\"fix\":null}]}" vc save >/dev/null 2>&1 & VP=$!
 while kill -0 "$VP" 2>/dev/null; do SNAP="$(psnap)"; case "$SNAP" in *"$VCN"*) LEAK=1 ;; esac; done; wait "$VP"
 VS="$(/bin/cat "$VCR")"
 VQ="$(/usr/bin/grep -c '^|Quorbit$' "$VCR")"
