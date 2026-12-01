@@ -49,7 +49,10 @@ case "${1:-}" in
     ;;
   suggest|analyze|save)
     [ "${WF_LANG:-en}" = "en" ] || { echo '{"error":"english-only"}'; exit 0; }
-    SUB="$1" VC="$VC" DICT="$DICT" REPL="$WF_REPLACEMENTS" /usr/bin/python3 -I -c '
+    # Temp files (a copy of replacements.txt with the typed names) live under the take folder, so
+    # clear removes them even when this process is killed before its own cleanup runs.
+    { mkdir -p "$VC/tmp" && chmod 700 "$VC" "$VC/tmp"; } 2>/dev/null || true
+    TMPDIR="$VC/tmp" SUB="$1" VC="$VC" DICT="$DICT" REPL="$WF_REPLACEMENTS" /usr/bin/python3 -I -c '
 import json, os, re, subprocess, sys, tempfile, shutil, time, atexit
 SUB, VC, DICT, REPL = (os.environ[k] for k in ("SUB", "VC", "DICT", "REPL"))
 WORDS = set()

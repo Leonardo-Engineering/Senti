@@ -2360,6 +2360,8 @@ function wf.vcMessage(raw)
   end
   local m, why = wf.validateVC(body)
   if not m then wf.log("voicecheck: dropped a message (" .. tostring(why) .. ")"); return end
+  -- A message already in flight when the window closed must not start a take with no window.
+  if m.type ~= "vc_close" and (wf.vc.closed or not wf.vc.view) then return end
   VC_DO[m.type](m)
 end
 
@@ -4336,7 +4338,7 @@ kbd { font: 600 13px/1 -apple-system, system-ui, sans-serif; padding: 3px 6px; b
   }
 
   function scrTesting(m) {
-    header("Testing on your recordings", "This can take up to 2 minutes.");
+    header("Testing on your recordings", "This can take a few minutes.");
     var w = el("div", "wait"); w.appendChild(bars()); w.appendChild(el("span", null, "Senti is listening to your takes again.")); m.appendChild(w);
     m.appendChild(el("p", null, "For each name, Senti adds it to its vocabulary, listens to that name's takes again, and checks that none of your other recordings got worse."));
     m.appendChild(el("p", null, "Closing the window stops the test. Nothing is saved until you choose to."));
