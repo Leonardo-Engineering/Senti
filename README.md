@@ -166,6 +166,19 @@ bash ~/.config/senti/senti-key.sh clear openai    # removes it
 Never type or paste a key into a command line (an `echo` into a file, for example): it stays in your
 shell history.
 
+## Voice check
+
+On a first install, before the key panel, a short voice check opens (about 2 minutes; the menu bar's
+**Voice check…** runs it again). You read 2 sentences, answer 1 question, and say the names you use
+(projects, tools, people), each twice. Senti hears every take with its own dictation path, shows what it
+heard, and tests each name on your own recordings: a name it misheard becomes a fix only when the same wrong
+form came back both times and is not an ordinary word, and a name to listen for only when that makes its own
+takes come out right and no other take gets worse (a repeated sentence, the name written where it was not
+said, or a new mistake). You see the outcome for each name and choose what to save; nothing is written
+without your click. A dozen takes cannot show every mistake, so it does not promise any: you can edit the
+lines it adds to `replacements.txt` at any time. English and the whisper engine only. The takes stay on your
+Mac and are deleted when the window closes.
+
 ## Prompt mode: what you said, written with care
 
 Hold right ⌘, say what you want in your own words, and let go. Senti pastes the message you would
