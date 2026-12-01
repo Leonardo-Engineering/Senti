@@ -4,6 +4,17 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ## [Unreleased]
 
+### Added
+
+- The engine for a voice check (`senti-voicecheck.sh`; the window that uses it comes next): it hears short
+  takes through Senti's own dictation path, tests the names a person says on their own recordings and saves
+  only what passes and what they accept to `replacements.txt`. A name becomes a fix only when the same wrong
+  form came back twice and is not an ordinary word, and a hint only when it fixes its own takes and makes no
+  other take worse (a repeated sentence, the name written where it was not said, or a new mistake). A line
+  `|Name` in `replacements.txt` now means "hint only": the name is offered to the speech model and nothing is
+  replaced, for names that are ordinary words (Linear). English and the whisper engine only; the takes stay
+  on the Mac and are deleted by `clear`.
+
 ## [1.4.0] 2026-12-01
 
 ### Added

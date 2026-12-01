@@ -508,6 +508,9 @@ case "${1:-}" in
   # when nothing is recording now, or the new take's file is unlinked and comes back empty.
   cancel) finish_recording; reap_orphans; is_recording || rm -f "$WF_AUDIO"; log "cancelled" ;;
   status) is_recording && echo recording || echo idle ;;
+  # Transcribe the clip already in $WF_RUN (no recording): the voice check hears one take again
+  # with a different hint by pointing WF_REPLACEMENTS at a copy with more names.
+  transcribe) transcribe ;;
   server) server_up && echo up || echo down ;;
-  *) echo "usage: senti-dictate.sh {start|stop|toggle|cancel|status|server|mictest}" >&2; exit 1 ;;
+  *) echo "usage: senti-dictate.sh {start|stop|toggle|cancel|status|server|mictest|transcribe}" >&2; exit 1 ;;
 esac

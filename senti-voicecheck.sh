@@ -1,0 +1,248 @@
+#!/bin/bash
+# The voice check (first run, and the menu): short takes recorded and heard through Senti's own
+# dictation path, names tested on the user's OWN recordings, and only what the user accepts saved.
+#
+#   senti-voicecheck.sh sentences        JSON: the 2 sentences to read and the sentence for a name
+#   senti-voicecheck.sh start <id>       record a take (ids: r1 r2 q1 n1a n1b ... n10a n10b)
+#   senti-voicecheck.sh stop <id>        stop it and print what Senti heard (or a __WF_ marker)
+#   senti-voicecheck.sh suggest          JSON: names heard in the answer to the question (take q1)
+#   senti-voicecheck.sh analyze          JSON on SENTI_IN -> JSON: per name, a fix, a hint, or nothing
+#   senti-voicecheck.sh save             JSON on SENTI_IN -> lines appended to replacements.txt
+#   senti-voicecheck.sh clear            stop any take and delete every recording
+#
+# Everything stays on this Mac: the takes live in ~/.cache/senti/voicecheck/<id>/ (700) only while
+# the window is open; clear removes them. Typed names and speech travel in the environment or on
+# stdin, never argv. English and the whisper engine only (Parakeet takes no vocabulary hint).
+set -uo pipefail
+source "$HOME/.config/senti/config.sh"
+DICT="${SENTI_DICTATE:-$HOME/.config/senti/senti-dictate.sh}"
+VC="$WF_RUN/voicecheck"
+CAP="${WF_VOICECHECK_CAP:-40}"          # seconds: a take nobody stops ends here
+case "$CAP" in ''|*[!0-9]*) CAP=40 ;; esac
+vlog() { printf '%s %s\n' "$(date '+%F %T')" "voicecheck: $*" >>"$WF_LOG"; }
+
+valid_id() { case "${1:-}" in r1|r2|q1|n[1-9][ab]|n10[ab]) return 0 ;; esac; return 1; }
+take() {    # take <id> <dictate subcommand> [extra env...]: one take, one folder, Senti's own code
+  local id="$1" sub="$2"; shift 2
+  env WF_RUN="$VC/$id" WF_ENGINE=whisper WF_SOUNDS=0 "$@" /bin/bash "$DICT" "$sub"
+}
+
+case "${1:-}" in
+  sentences)
+    printf '%s\n' '{"read":["Senti types what I say into any app on my Mac.","Please check the numbers again before the meeting on Friday."],"name":"Next I want to talk about {name} with you."}'
+    ;;
+  start)
+    valid_id "${2:-}" || { echo "bad take id" >&2; exit 2; }
+    { mkdir -p "$VC/$2" && chmod 700 "$VC" "$VC/$2"; } 2>/dev/null || exit 1
+    take "$2" start
+    pid="$(cat "$VC/$2/sox.pid" 2>/dev/null || true)"
+    # The hard cap: a take whose stop never comes (a closed window, a crash) still ends.
+    case "$pid" in ''|*[!0-9]*) ;; *)
+      { /bin/sleep "$CAP"
+        case "$(ps -ww -p "$pid" -o command= 2>/dev/null)" in *"$VC/$2/capture.wav") kill -INT "$pid" 2>/dev/null ;; esac
+      } >/dev/null 2>&1 & ;; esac
+    vlog "take $2 started"
+    ;;
+  stop)
+    valid_id "${2:-}" || { echo "bad take id" >&2; exit 2; }
+    take "$2" stop WF_TAIL_MS="${WF_TAIL_MS:-100}"
+    ;;
+  suggest|analyze|save)
+    [ "${WF_LANG:-en}" = "en" ] || { echo '{"error":"english-only"}'; exit 0; }
+    SUB="$1" VC="$VC" DICT="$DICT" REPL="$WF_REPLACEMENTS" /usr/bin/python3 -I -c '
+import json, os, re, subprocess, sys, tempfile, shutil, time, atexit
+SUB, VC, DICT, REPL = (os.environ[k] for k in ("SUB", "VC", "DICT", "REPL"))
+WORDS = set()
+if os.path.exists("/usr/share/dict/words"):
+    WORDS = {w.strip().lower() for w in open("/usr/share/dict/words", errors="replace") if w.strip()}
+TMP = tempfile.mkdtemp(prefix="vc-"); os.chmod(TMP, 0o700)
+atexit.register(shutil.rmtree, TMP, True)
+DEADLINE = time.time() + float(os.environ.get("WF_VOICECHECK_DEADLINE", "300"))
+IDS = re.compile(r"^(r1|r2|q1|n([1-9]|10)[ab])$")
+NAME_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .\x27-]{0,39}$")
+norm = lambda s: re.findall(r"[a-z0-9\x27]+", (s or "").lower())
+
+def name_ok(n):
+    return isinstance(n, str) and NAME_OK.match(n) and len(n.split()) <= 4
+
+def hear(cid, repl):
+    env = dict(os.environ, WF_RUN=os.path.join(VC, cid), WF_ENGINE="whisper", WF_SOUNDS="0", WF_REPLACEMENTS=repl)
+    try:
+        out = subprocess.run(["/bin/bash", DICT, "transcribe"], env=env, capture_output=True, text=True,
+                             timeout=max(5, min(45, DEADLINE - time.time()))).stdout.strip()
+    except subprocess.TimeoutExpired:
+        return None
+    return None if out.startswith("__WF_") or not out else out
+
+def repeats(t):
+    w = norm(t)
+    if len(w) >= 2 and len(w) % 2 == 0 and w[:len(w) // 2] == w[len(w) // 2:]: return True
+    s = [norm(x) for x in re.split(r"(?<=[.!?])\s+", t or "") if len(norm(x)) >= 2]
+    if any(a == b for a, b in zip(s, s[1:])): return True
+    seen = {}
+    for i in range(len(w) - 4):
+        g = tuple(w[i:i + 5])
+        if g in seen and i - seen[g] >= 5: return True
+        seen.setdefault(g, i)
+    return False
+
+def errors(ref, hyp):
+    import difflib
+    r, h = norm(ref), norm(hyp)
+    return sum(max(i2 - i1, j2 - j1) for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, r, h, autojunk=False).get_opcodes() if op != "equal")
+
+def right(text, name):     # the name, spelled exactly, as whole words
+    return text is not None and re.search(r"(?<![\w-])" + re.escape(name) + r"(?![\w-])", text) is not None
+
+def heard_as(ref, hyp, name):
+    import difflib
+    pre, suf = ref.split(name, 1)
+    P, S = norm(pre), norm(suf)
+    O = re.findall(r"\S+", hyp or ""); On = [(norm(w) or [""])[0] for w in O]
+    lo, hi = 0, len(O)
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, P + S, On, autojunk=False).get_opcodes():
+        if op != "equal": continue
+        if i2 <= len(P): lo = j2
+        elif i1 < len(P) < i2: lo = j1 + (len(P) - i1)
+        if i1 >= len(P) and hi == len(O): hi = j1
+        elif i1 < len(P) < i2: hi = lo
+    return " ".join(w.strip(".,!?;:") for w in O[lo:hi]).strip()
+
+def is_word(w):     # a dictionary word, or a plain plural / verb form of one ("clouds", "liked")
+    w = w.strip("\x27").lower()
+    if w in WORDS: return True
+    for suf, back in (("s", ""), ("es", ""), ("ed", ""), ("ed", "e"), ("ing", ""), ("ing", "e"), ("ies", "y"), ("\x27s", "")):
+        if w.endswith(suf) and len(w) > len(suf) + 2 and (w[: -len(suf)] + back) in WORDS: return True
+    return False
+
+def safe_fix(form, name):
+    if not WORDS: return False           # no dictionary to check against: hints only, never a fix
+    if not isinstance(form, str) or not form or len(form) > 40 or not form.isascii() or any(c in form for c in "|#\n"): return False
+    f = form.lower(); parts = f.split()
+    if f == name.lower(): return name != form and not all(is_word(p) for p in parts)   # capitals only
+    if len(parts) == 1: return not is_word(f)
+    return not all(is_word(p) for p in parts)
+
+def user_lines():
+    try: return open(REPL, encoding="utf-8", errors="replace").read()
+    except OSError: return ""
+
+def repl_with(lines):
+    p = tempfile.mkstemp(prefix="r-", suffix=".txt", dir=TMP)[1]; body = user_lines()
+    open(p, "w", encoding="utf-8").write(body + ("" if body.endswith("\n") or not body else "\n") + "".join(l + "\n" for l in lines))
+    return p, None
+
+def in_budget(name, lines):   # build_bias keeps 12 targets and 220 characters, after a project and a branch
+    tg = []
+    for l in (user_lines().splitlines() + lines):
+        if "|" in l and not l.lstrip().startswith("#"):
+            t = l.split("|", 1)[1].strip()
+            if t and t not in tg: tg.append(t)
+    hint = ", ".join(["a-project-name", "main"] + tg[:12])[:220]
+    return re.search(r"(?:^|, )" + re.escape(name) + r"(?:,|$)", hint) is not None
+
+def entry(name, fix):
+    return (fix + "|" + name) if fix else ("|" + name)
+
+spec = json.loads(os.environ.get("SENTI_IN") or "{}")
+if SUB == "suggest":
+    t = hear("q1", REPL) if os.path.isdir(os.path.join(VC, "q1")) else None
+    known = set()   # names Senti already writes: the user file and the built-in vocabulary
+    for f in (REPL, os.path.join(os.path.dirname(DICT), "vocabulary.txt")):
+        try:
+            for l in open(f, encoding="utf-8"):
+                if "|" in l and not l.lstrip().startswith("#"): known.add(l.split("|", 1)[1].strip().lower())
+        except OSError: pass
+    # Runs of capitalised words are one name ("Da Vinci Bets"); an ordinary word that only opens a
+    # sentence ("Please") is not a name; "I" never is.
+    toks = re.findall(r"[A-Za-z][A-Za-z0-9\x27-]*[A-Za-z0-9]|[A-Za-z]|[.!?]", t or "")
+    out, run, run_start, start = [], [], False, True
+    for w in toks + ["."]:
+        if w in ".!?" or not (w[0].isupper() and w != "I"):
+            if run:
+                phrase = " ".join(run)
+                opener = len(run) == 1 and run_start and run[0].lower() in WORDS
+                if not opener and name_ok(phrase) and phrase.lower() not in known and phrase.lower() not in {x.lower() for x in out}:
+                    out.append(phrase)
+                run = []
+            start = w in ".!?"
+            continue
+        if not run: run_start = start
+        run.append(w); start = False
+    print(json.dumps({"heard": t, "suggestions": out[:10]})); sys.exit(0)
+
+if SUB == "save":
+    acc = [a for a in spec.get("accept", []) if isinstance(a, dict) and name_ok(a.get("name"))][:10]
+    have = user_lines(); have_pat = {l.split("|", 1)[0].strip().lower() for l in have.splitlines() if "|" in l and not l.lstrip().startswith("#")}
+    have_tgt = {l.split("|", 1)[1].strip() for l in have.splitlines() if "|" in l and not l.lstrip().startswith("#")}
+    lines = []
+    for a in acc:
+        fix = a.get("fix")
+        if fix is not None and not safe_fix(fix, a["name"]): continue
+        if fix and fix.lower() in have_pat: continue
+        if not fix and a["name"] in have_tgt: continue
+        lines.append(entry(a["name"], fix)); have_tgt.add(a["name"])
+        if fix: have_pat.add(fix.lower())
+    if lines:
+        with open(REPL, "a", encoding="utf-8") as f:
+            f.write(("" if have.endswith("\n") or not have else "\n") + "# Voice check, " + time.strftime("%Y-%m-%d") + "\n" + "".join(l + "\n" for l in lines))
+    print(json.dumps({"saved": len(lines)})); sys.exit(0)
+
+# analyze: {"clips":[{"id":..,"ref":..,"name":..}], "names":[..]}
+clips = [c for c in spec.get("clips", []) if isinstance(c, dict) and IDS.match(str(c.get("id", ""))) and os.path.isdir(os.path.join(VC, c["id"]))]
+names = [n for n in spec.get("names", []) if name_ok(n)][:10]
+base = {c["id"]: hear(c["id"], REPL) for c in clips}
+res, accepted = {}, []
+for n in names:
+    mine = [c for c in clips if c.get("name") == n and isinstance(c.get("ref"), str) and n in c["ref"]]
+    if not mine or any(base[c["id"]] is None for c in mine):
+        res[n] = {"status": "no-take"}; continue
+    if all(right(base[c["id"]], n) for c in mine):
+        res[n] = {"status": "heard"}; continue
+    forms = [heard_as(c["ref"], base[c["id"]], n) for c in mine]
+    if not in_budget(n, [entry(m, res[m]["fix"]) for m in accepted] + [entry(n, None)]):
+        res[n] = {"status": "no-room", "heard": forms[0] if forms else ""}; continue
+    same = len(forms) >= 2 and all(f and f.lower() == forms[0].lower() for f in forms)
+    fix = forms[0] if same and safe_fix(forms[0], n) else None
+    p, _ = repl_with([entry(n, fix)])
+    ok = all(right(hear(c["id"], p), n) for c in mine)
+    res[n] = {"status": ("fix" if fix else "hint") if ok else "not-helped", "heard": forms[0] if forms else "", "fix": fix}
+    if ok: accepted.append(n)
+# The final set is checked on every other take: a name stays only if nothing else gets worse.
+def damage(names_on):
+    if not names_on: return None
+    p, _ = repl_with([entry(n, res[n]["fix"]) for n in names_on])
+    for c in clips:
+        b = base[c["id"]]
+        if b is None: continue
+        t = hear(c["id"], p)
+        if t is None: t = hear(c["id"], p)          # one retry for a passing server hiccup
+        if t is None: return "a take lost its text"
+        if repeats(t) and not repeats(b): return "a repeated sentence"
+        for n in names_on:
+            if c.get("name") != n and right(t, n) and not right(b, n) and n not in (c.get("ref") or ""): return "the name written where it was not said"
+        if c.get("ref") and c.get("name") not in names_on and errors(c["ref"], t) > errors(c["ref"], b): return "a new mistake in another take"
+    return None
+dropped = []
+while accepted and time.time() < DEADLINE:
+    worse = damage(accepted)
+    if not worse: break
+    culprit = accepted[-1]
+    for n in accepted:                            # leave one out: the name whose removal clears the damage
+        if not damage([m for m in accepted if m != n]): culprit = n; break
+    accepted.remove(culprit); res[culprit]["status"] = "dropped"; res[culprit]["why"] = worse; dropped.append(culprit)
+if accepted and time.time() >= DEADLINE:
+    for n in accepted: res[n]["status"] = "not-checked"
+    dropped += accepted; accepted = []
+print(json.dumps({"names": res, "accepted": accepted, "dropped": dropped}))
+'
+    ;;
+  clear)
+    if [ -d "$VC" ]; then
+      for d in "$VC"/*/; do [ -d "$d" ] && env WF_RUN="${d%/}" /bin/bash "$DICT" cancel >/dev/null 2>&1; done
+      rm -rf "$VC"
+      vlog "recordings deleted"
+    fi
+    ;;
+  *) echo "usage: senti-voicecheck.sh {sentences|start ID|stop ID|suggest|analyze|save|clear}" >&2; exit 1 ;;
+esac
