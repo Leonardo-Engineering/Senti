@@ -37,7 +37,6 @@ whisperflow|Wispr Flow
 github actions|GitHub Actions
 vs code|VS Code
 cube control|kubectl
-cuba control|kubectl
 kube control|kubectl
 versal|Vercel
 superbase|Supabase

@@ -6,7 +6,7 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ### Added
 
-- A built-in vocabulary (`vocabulary.txt`, 53 fixes for 42 product and developer names) that ships with Senti
+- A built-in vocabulary (`vocabulary.txt`, 52 fixes for 42 product and developer names) that ships with Senti
   and updates on every install. It fixes the forms the speech model writes for names it does not know:
   "Versal" becomes Vercel, "revenue cat" RevenueCat, "SuperBase" Supabase, "cube control" kubectl, "SQ light"
   SQLite, "whisper flow" Wispr Flow. Every fix comes from what the model wrote when 158 names were spoken by 4

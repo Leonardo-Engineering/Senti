@@ -202,6 +202,9 @@ come from evidence, not from a guess:
   request, no vocabulary hint. List a form only if the model really wrote it.
 - Leave out ordinary English words and phrases, even if the model writes them for the term: "cloud" for
   Claude, "read me" for README, "my SQL" for MySQL and "Jason" for JSON are things people say.
+- A few two-word forms are kept although the words also occur together in prose, because the name is
+  far likelier in dictation ("digital ocean", "11 labs", "cube control"). That is a judgement call: if one
+  rewrites your sentences, open an issue and it comes out, and `replacements.txt` turns it off for you now.
 - A form should be systematic (a split, joined or casing variant such as "revenue cat") or seen at least
   twice. One-off garbles do not come back the same way.
 - `python3 -B tools/vocab-check.py` must print `ok`: it rejects duplicates, forms already in
