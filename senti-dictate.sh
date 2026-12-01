@@ -173,6 +173,26 @@ build_bias() {
   printf 'Vocabulary: %s.' "${terms:0:220}"
 }
 
+# A whisper repetition loop: the whole answer twice, one sentence of 2+ words back to back, or
+# any run of 5+ words twice (not overlapping). Reads the text on stdin, never argv (it is
+# speech). Exit 0 when the text repeats. On real recordings (1 Dec 2026) the short-clip window
+# (audio_ctx) typed a whole one-sentence request twice under the hint built for one project, and
+# once without audio_ctx.
+has_repeat() {
+  /usr/bin/perl -CS -e '
+    local $/; my $t = <STDIN>; $t = "" unless defined $t;
+    my @w = map { lc } ($t =~ /[\p{L}\p{N}\x27]+/g); my $n = @w;
+    exit 0 if $n >= 2 && $n % 2 == 0 && join(" ", @w[0 .. $n/2 - 1]) eq join(" ", @w[$n/2 .. $n - 1]);
+    my @s = grep { (() = /\S+/g) >= 2 } map { join " ", map { lc } /[\p{L}\p{N}\x27]+/g } split /(?<=[.!?])\s+/, $t;
+    for my $i (1 .. $#s) { exit 0 if $s[$i] eq $s[$i - 1] }
+    my %seen;
+    for my $i (0 .. $n - 5) {
+      my $g = join " ", @w[$i .. $i + 4];
+      if (exists $seen{$g}) { exit 0 if $i - $seen{$g} >= 5 } else { $seen{$g} = $i }
+    }
+    exit 1;'
+}
+
 transcribe() {
   [ -s "$WF_AUDIO" ] || { log "no audio to transcribe"; return 0; }
   # Silence gate: real speech peaks well above 0.02; a quiet room sits near 0.0.
@@ -270,7 +290,9 @@ EOF
   # The language rides each request (the server's own --language is only its default), so the
   # menu can change it without reloading the model.
   args=(-F file=@"$WF_AUDIO" -F temperature=0.0 -F response_format=text -F language="${WF_LANG:-en}")
-  [ -n "$ctx_arg" ] && args+=(-F audio_ctx="$ctx_arg")
+  # audio_ctx rides only the first request (ctxa), so the repeat guard below can ask again without it.
+  local ctxa=()
+  [ -n "$ctx_arg" ] && ctxa=(-F audio_ctx="$ctx_arg")
   # Long clips need timestamps. The server runs with --no-timestamps, and without them whisper
   # cannot place itself after each 30 s window: it jumped ahead and dropped whole sentences at
   # the boundary (real recordings, 15 Nov 2026: 58 of 119 words kept on a 34 s clip, 212 of 244
@@ -293,8 +315,25 @@ EOF
   # capped under senti.lua's 75s 'working' watchdog.
   local budget=30
   case "$dsec" in ''|*[!0-9]*) ;; *) budget=$((30 + dsec / 2)); [ "$budget" -gt 60 ] && budget=60 ;; esac
-  raw="$("$WF_CURL" -sS --fail -m "$budget" "$WF_URL/inference" "${args[@]}" 2>>"$WF_LOG")"
+  raw="$("$WF_CURL" -sS --fail -m "$budget" "$WF_URL/inference" "${args[@]}" ${ctxa[@]+"${ctxa[@]}"} 2>>"$WF_LOG")"
   rc=$?
+  # Repeat guard. The short-clip window can send whisper into a loop that types a sentence twice
+  # (real audio, 1 Dec 2026: 1 of 199 clips under 14 s with one project's hint, 3 of 283 with no
+  # hint; temperature fallback per request did not stop it). The full window decoded the same
+  # clips once, but costs about twice as long (median 882 against 445 ms), so it is asked only
+  # when the first answer repeats. A sentence the speaker really said twice comes back twice from
+  # the full window too: the second answer is used either way. If it fails, the first one stays.
+  if [ "$rc" -eq 0 ] && [ -n "$ctx_arg" ] && printf '%s' "$raw" | has_repeat; then
+    local again arc
+    again="$("$WF_CURL" -sS --fail -m 15 "$WF_URL/inference" "${args[@]}" 2>>"$WF_LOG")"
+    arc=$?
+    if [ "$arc" -eq 0 ] && [ -n "${again//[[:space:]]/}" ]; then
+      log "repeat: the short-clip window repeated text; asked again with the full window (${dur:-?}s clip)"
+      raw="$again"
+    else
+      log "repeat: the full-window request failed (curl exit $arc); kept the first answer"
+    fi
+  fi
   [ -n "$biasf" ] && rm -f "$biasf"
   # Exit 7 = connection refused: the server is down (this replaced a separate ping).
   if [ "$rc" -eq 7 ]; then

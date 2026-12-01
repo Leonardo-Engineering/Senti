@@ -189,6 +189,11 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
   `start` spawns sox first and sweeps orphans afterwards, detached (the sweep used to delay
   the start of recording by 0.15 s). `audio_ctx=768` applies below 14 s (768 frames of 20 ms
   cover 15.36 s; identical words to 14.61 s, lost ending at 16.17 s, measured 13 Nov 2026).
+  **Repeat guard (real voice, 1 Dec 2026):** the shrunk window typed a sentence twice on 1 of 199
+  real clips under one project's hint (3 of 283 with none); `has_repeat` then re-asks once without
+  `audio_ctx` (fired once on a phrase really said twice). Full window always: 882 against 445 ms
+  median, wording a wash, so `audio_ctx` stays. Timestamps from 14 s: rejected (added background TV
+  speech, recovered nothing). Record: `eval/runs/prereg.md`.
 - **AI providers:** one adapter (`senti-ai.sh`), three providers, one key each:
   - **OpenAI** (default, `gpt-6-luna`, the only provider with a passed live call): chat
     completions, `reasoning_effort`, `max_completion_tokens` 4000.

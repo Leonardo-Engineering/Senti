@@ -175,6 +175,8 @@ WF_SHOT_PX="${WF_SHOT_PX:-1536}"
 # lost. So it only applies below WF_AUDIO_CTX_MAX_SEC. 768 frames of 20 ms cover 15.36 s;
 # b2 measured identical words up to 14.61 s and a lost ending at 16.17 s (13 Nov 2026), and
 # moving the gate from 10 to 14 took 10.8 to 12.9 s dictations from about 1.15 s to 0.73 s.
+# On real speech the shrunk window can also loop and type a sentence twice (1 of 199 real clips
+# under one project's hint, 1 Dec 2026): senti-dictate.sh then asks again with the full window.
 # Set WF_AUDIO_CTX_MAX_SEC=0 to disable the optimisation entirely.
 WF_AUDIO_CTX="${WF_AUDIO_CTX:-768}"
 WF_AUDIO_CTX_MAX_SEC="${WF_AUDIO_CTX_MAX_SEC:-14}"
