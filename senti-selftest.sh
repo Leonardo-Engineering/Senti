@@ -106,6 +106,7 @@ done
 [ -x "$CFG/senti-mic-auth" ] && ok "mic permission helper built" \
   || bad "mic helper missing — permission prompts cannot appear (install Xcode CLT, re-run install.sh)"
 [ -f "$CFG/ai-models.json" ] && ok "model registry installed" || bad "ai-models.json missing — re-run install.sh"
+[ -f "$CFG/vocabulary.txt" ] && ok "built-in vocabulary installed" || bad "vocabulary.txt missing — re-run install.sh"
 RPERM="$(/usr/bin/stat -f '%Lp' "$WF_RUN" 2>/dev/null || echo '')"
 [ "$RPERM" = "700" ] && ok "cache dir mode 700" || bad "cache dir mode ${RPERM:-unknown}, expected 700"
 # A sox still writing the capture file while no recording is live is the 8-day leak.
@@ -252,7 +253,7 @@ cp "$SRC"/senti-*.sh "$SB/.config/senti/"
 # provider or model pin) would override the environment these checks set. Strip those lines.
 /usr/bin/sed -E '/^[[:space:]]*(export[[:space:]]+)?(WF_BRAIN|WF_BRAIN_DIRS|WF_VAULT|WF_BRAIN_MAX|WF_BRAIN_MAP|WF_BRAIN_RETRIEVE|WF_BRAIN_RETRIEVE_MIN|WF_BRAIN_NOTION|WF_NOTION_KEY|WF_NOTION_TIMEOUT|WF_NOTION_TTL_MIN|WF_NOTION_API|WF_AI_PROVIDER|WF_TEXT_MODEL|WF_VISION_MODEL)=/d' \
   "$SRC/config.sh" > "$SB/.config/senti/config.sh"
-for f in replacements.txt brain-map.txt ai-models.json; do [ -f "$SRC/$f" ] && cp "$SRC/$f" "$SB/.config/senti/"; done
+for f in replacements.txt brain-map.txt ai-models.json vocabulary.txt; do [ -f "$SRC/$f" ] && cp "$SRC/$f" "$SB/.config/senti/"; done
 cp "$SRC"/prompts/*.md "$SB/.config/senti/prompts/" 2>/dev/null
 cp "$SRC"/prompts/models/*.md "$SB/.config/senti/prompts/models/" 2>/dev/null
 cp "$SRC/eval/cases.txt" "$SB/.config/senti/eval/" 2>/dev/null
@@ -1184,6 +1185,19 @@ O2="$(say_as en 'So, um, open the file.')";  A2="$(/usr/bin/grep -c '^language=e
 O3="$(say_as auto 'Bom, um dia.')";          A3="$(/usr/bin/grep -c '^language=auto$' "$CARGS" 2>/dev/null || true)"
 [ "$A1$A2$A3" = "111" ] && ok "each transcription request carries the chosen language (es, en, auto)" || bad "language in the request: es=$A1 en=$A2 auto=$A3"
 [ "$O2" = "Open the file. " ] || [ "$O2" = "Open the file." ] && ok "English keeps its filler rules" || bad "English cleanup gave '$O2'"
+# Built-in vocabulary: forms whisper writes for product names are fixed in English, never inside a
+# longer word, never when the user's replacements.txt names the same form, off with WF_VOCAB=0, and
+# not in other languages ("versal" is a Spanish word).
+VT="Deploy it to versal, then check revenue cat and the universal versatile setup."
+V1="$(say_as en "$VT")"
+VR="$HOME/.cache/senti/vocab-optout.txt"; printf 'versal|versal\n' > "$VR"
+V2="$(WF_REPLACEMENTS="$VR" say_as en "$VT")"
+V3="$(WF_VOCAB=0 say_as en "$VT")"
+V4="$(say_as es 'Una letra versal.')"
+case "$V1" in "Deploy it to Vercel, then check RevenueCat and the universal versatile setup."*) ok "the built-in vocabulary fixes product names and leaves longer words alone" ;; *) bad "built-in vocabulary gave '$V1'" ;; esac
+case "$V2|$V3" in *"to versal, then check RevenueCat"*"|"*"to versal, then check revenue cat"*) ok "the user's own rule and WF_VOCAB=0 both override the built-in vocabulary" ;; *) bad "vocabulary overrides: opt-out '$V2', off '$V3'" ;; esac
+case "$V4" in "Una letra versal."*) ok "the built-in vocabulary is not applied outside English" ;; *) bad "vocabulary in Spanish gave '$V4'" ;; esac
+/bin/rm -f "$VR"
 case "$O1|$O3" in "Um, quiero um café."*"|Bom, um dia."*) ok "outside English, 'um' is kept as a word and only uh/erm/hmm are dropped" ;; *) bad "non-English cleanup gave '$O1' and '$O3'" ;; esac
 # Long dictations: the request asks for timestamps from 25 s up (without them whisper skipped
 # whole sentences at each 30 s window), and never for a short clip.
@@ -1383,6 +1397,9 @@ esac
 if [ "$CI" = 1 ] && [ -f "$SRC/tools/prompt-eval.py" ] && [ -f "$SRC/eval/cases2.jsonl" ]; then
   PEC="$(cd "$SRC" && SENTI_EVAL_CASES="eval/cases2.jsonl:eval/cases-long.jsonl" /usr/bin/python3 -B tools/prompt-eval.py check 2>&1 | /usr/bin/tail -1)"
   case "$PEC" in "ok "*) ok "eval cases are well-formed and no craft example is a case ($PEC)" ;; *) bad "tools/prompt-eval.py check: $PEC" ;; esac
+  VCK="$(cd "$SRC" && /usr/bin/python3 -B tools/vocab-check.py 2>&1 | /usr/bin/tail -1)"
+  case "$VCK" in "ok "*) ok "the built-in vocabulary passes its check: no one-word fix is an ordinary word ($VCK)" ;; *) bad "tools/vocab-check.py: $VCK" ;; esac
+  /usr/bin/grep -q 'cp "$HERE/vocabulary.txt" "$CFG/"' "$SRC/install.sh" && ok "install.sh always updates the built-in vocabulary" || bad "install.sh does not copy vocabulary.txt"
 fi
 SS="$CFG/senti-session.sh"
 # Session memory belongs to a project, not just a window id: tabs and projects share a window.

@@ -12,7 +12,7 @@ This repository is the source. `./install.sh` copies it into place:
 
 | Repository | Installed to |
 |---|---|
-| `senti-*.sh`, `config.sh`, `ai-models.json`, `prompts/`, `eval/` | `~/.config/senti/` |
+| `senti-*.sh`, `config.sh`, `ai-models.json`, `vocabulary.txt`, `prompts/`, `eval/` | `~/.config/senti/` |
 | `replacements.txt`, `snippets.txt`, `brain-map.txt` | `~/.config/senti/`, only when missing (they are yours to edit) |
 | `senti.lua` | `~/.hammerspoon/init.lua` |
 | `io.senti.server.plist` | `~/Library/LaunchAgents/` |
@@ -192,6 +192,24 @@ kept current for 1 more release so that a later variant can use them. The notes 
   characters, so it is safe to share.
 - Never commit `*-key`, `*.pref`, `eval/history.csv`, a real name, an email address or a
   full path to a home folder (write `$HOME` or `~` instead). Run `git status` and read your diff before each commit.
+
+## Adding to the built-in vocabulary
+
+`vocabulary.txt` fixes forms the speech model writes for product and developer names. Every line must
+come from evidence, not from a guess:
+
+- Record the term spoken in a sentence (several voices if you can) and transcribe it with Senti's own
+  request, no vocabulary hint. List a form only if the model really wrote it.
+- Leave out ordinary English words and phrases, even if the model writes them for the term: "cloud" for
+  Claude, "read me" for README, "my SQL" for MySQL and "Jason" for JSON are things people say.
+- A form should be systematic (a split, joined or casing variant such as "revenue cat") or seen at least
+  twice. One-off garbles do not come back the same way.
+- `python3 -B tools/vocab-check.py` must print `ok`: it rejects duplicates, forms already in
+  `replacements.txt`, and one-word forms that are dictionary words unless they are on the
+  `# allow-words:` line with a reason.
+- Say in the pull request where each form came from (the voices and model, or the recordings).
+
+Personal names (yours, your company's) belong in your own `replacements.txt`, never here.
 
 ## Writing style for docs and user-facing text
 

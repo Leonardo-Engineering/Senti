@@ -133,6 +133,8 @@ cp "$HERE"/senti-*.sh "$CFG"/
 chmod +x "$CFG"/senti-*.sh
 # The model registry (providers, models, prices, allowed efforts) — code, always update.
 cp "$HERE/ai-models.json" "$CFG/"
+# The built-in vocabulary — shipped data, always update (your own fixes live in replacements.txt).
+cp "$HERE/vocabulary.txt" "$CFG/"
 mkdir -p "$CFG/prompts"; cp "$HERE"/prompts/*.md "$CFG/prompts/" 2>/dev/null || true
 # Model-aware prompting knowledge base — code, always update.
 mkdir -p "$CFG/prompts/models"; cp "$HERE"/prompts/models/*.md "$CFG/prompts/models/" 2>/dev/null || true
