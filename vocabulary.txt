@@ -1,0 +1,78 @@
+# Senti built-in vocabulary. Shipped with Senti and replaced on every install (your own fixes go in
+# replacements.txt, which nothing overwrites). Format, one rule per line:  what whisper writes|what to type
+# Matching is case-insensitive and whole-word, never inside a file name, path or package name, English
+# dictation only. Your replacements.txt runs after this file and wins.
+#
+# Where the rules come from (1 Dec 2026): 158 product and developer terms, each spoken in a sentence by 4
+# macOS voices (US, UK, Australian, Indian English), transcribed by the Accurate and the Fast speech
+# models with no vocabulary hint. A form is listed only when whisper wrote it, it is not an ordinary
+# English word or phrase, and it is systematic (a split, joined or casing variant) or was seen at
+# least twice. So "cloud" is NOT a fix for Claude, "read me" is not one for README, "my SQL" is not one
+# for MySQL, "Jason" is not one for JSON: those are things people really say.
+# To keep one form as whisper wrote it, put it in replacements.txt unchanged ("versal|versal").
+# To turn the built-in vocabulary off, set WF_VOCAB=0 in config.local.sh.
+# tools/vocab-check.py checks this file (every one-word form must not be a dictionary word unless it
+# is allowed below, with the reason).
+# Names written in lowercase in code (github, numpy, typescript, yaml, heroku...) get no capitals-only fix:
+# "import numpy" and "Cargo.toml" must stay as they are. Only their split or garbled forms are listed.
+# allow-words: versal (an old printers' word; in dictation it is Vercel)
+
+# --- AI products and models ---
+claude code|Claude Code
+claw.md|CLAUDE.md
+claude.md|CLAUDE.md
+agents.md|AGENTS.md
+chat gpt|ChatGPT
+deep seek|DeepSeek
+deep-seek|DeepSeek
+lang chain|LangChain
+llama index|LlamaIndex
+lama index|LlamaIndex
+11 labs|ElevenLabs
+hugging face|Hugging Face
+whisper flow|Wispr Flow
+whisperflow|Wispr Flow
+
+# --- Developer tools and services ---
+github actions|GitHub Actions
+vs code|VS Code
+cube control|kubectl
+kube control|kubectl
+versal|Vercel
+superbase|Supabase
+superbases|Supabase
+fibase|Firebase
+postgres ql|PostgreSQL
+postgasql|PostgreSQL
+sq light|SQLite
+sq lite|SQLite
+mongo db|MongoDB
+graph ql|GraphQL
+revenue cat|RevenueCat
+digital ocean|DigitalOcean
+data dog|Datadog
+hammer spoon|Hammerspoon
+readme|README
+ts config|tsconfig
+es lint|ESLint
+yemel|YAML
+t-mux|tmux
+t mux|tmux
+t-mucks|tmux
+gosti|Ghostty
+i-term|iTerm
+
+# --- Languages, frameworks, libraries ---
+java script|JavaScript
+next js|Next.js
+node js|Node.js
+svelte kit|SvelteKit
+sveld|Svelte
+nuxed|Nuxt
+tensor flow|TensorFlow
+react native|React Native
+swift ui|SwiftUI
+
+# --- Apple platforms ---
+mac os|macOS
+ipad os|iPadOS

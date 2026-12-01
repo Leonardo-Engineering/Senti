@@ -108,6 +108,12 @@ WF_URL="${WF_URL:-http://${WF_HOST}:${WF_PORT}}"
 
 # --- Custom dictionary (fixes mistranscriptions like "cloud md" → CLAUDE.md) ---
 WF_REPLACEMENTS="${WF_REPLACEMENTS:-$HOME/.config/senti/replacements.txt}"
+# --- Built-in vocabulary (shipped, replaced on every install; English dictation only) ---
+# Forms whisper was seen writing for product and developer terms ("revenue cat" → RevenueCat),
+# never inside a file name or path. Your own replacements.txt runs after it and wins. To keep one
+# form as heard, add it there unchanged ("versal|versal"). WF_VOCAB=0 turns it off.
+WF_VOCAB="${WF_VOCAB:-1}"
+WF_VOCAB_FILE="${WF_VOCAB_FILE:-$HOME/.config/senti/vocabulary.txt}"
 
 # --- Runtime files ---
 WF_RUN="${WF_RUN:-$HOME/.cache/senti}"

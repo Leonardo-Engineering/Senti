@@ -361,14 +361,22 @@ EOF
 #      good" into "Far so good". A dropped filler hands its sentence-ending punctuation back
 #      ("We should, uh." → "We should."). Then re-capitalise the first letter;
 #   4. the custom dictionary: literal, case-insensitive, whole-word phrase fixes from
-#      replacements.txt (whole words: "centi|Senti" was turning incentive into inSentive).
+#      replacements.txt (whole words: "centi|Senti" was turning incentive into inSentive);
+#   5. the built-in vocabulary (vocabulary.txt, same format, shipped and updated by install.sh):
+#      forms whisper was seen writing for product and developer terms ("revenue cat" →
+#      RevenueCat), English only, longest form first, never inside a file name or path. It runs
+#      BEFORE the user's rules, which see its output and have the last word; a pattern that also
+#      appears in replacements.txt is left to the user's rule, so "versal|versal" there turns
+#      that one fix off; WF_VOCAB=0 turns them all off.
 clean_text() {
   # FILLERS: 1 = English rules; 2 = any other language or auto-detect, where "um" is a word
   # (German, Portuguese) and so/ok/well/like are not openers; 0 = off.
-  local fl="${WF_REMOVE_FILLERS:-1}"
+  local fl="${WF_REMOVE_FILLERS:-1}" vf=""
   [ "$fl" = "1" ] && [ "${WF_LANG:-en}" != "en" ] && fl=2
+  # The built-in vocabulary is English: other languages keep their words ("versal" is Spanish).
+  [ "${WF_VOCAB:-1}" = "1" ] && [ "${WF_LANG:-en}" = "en" ] && vf="${WF_VOCAB_FILE:-$HOME/.config/senti/vocabulary.txt}"
   printf '%s' "$1" | FILLERS="$fl" /usr/bin/perl -e '
-    my $rf = shift; local $/; my $t = <STDIN>; $t = "" unless defined $t;
+    my $rf = shift; my $vf = shift; my %up; local $/; my $t = <STDIN>; $t = "" unless defined $t;
     $t =~ s/\n/ /g; $t =~ s/^\s+//; $t =~ s/\s+$//; $t =~ s/\s+/ /g;
     exit 0 if $t =~ /^((\[[^\]]*\]|\([^)]*\)|\*[^*]*\*)\s*)+$/;
     # Whisper tags non-speech sounds: drop them at the start, and bracketed or starred ones at
@@ -391,12 +399,35 @@ clean_text() {
       $out = uc(substr($out, 0, 1)) . substr($out, 1) if length $out;
       $t = $out;
     }
+    my @rules;
     if (defined $rf && -f $rf && open(my $fh, "<", $rf)) {
-      my @rules; local $/ = "\n";   # line mode again: STDIN was slurped above
+      local $/ = "\n";   # line mode again: STDIN was slurped above
       while (<$fh>) { chomp; next if /^\s*#/ || !/\|/;
         my ($p, $r) = split(/\|/, $_, 2); s/^\s+|\s+$//g for $p, $r;
         next if $p eq "";   # an empty pattern re-uses the last match in perl
+        $up{lc $p} = 1;
         push @rules, [$p, $r]; }
+    }
+    # The built-in vocabulary runs BEFORE the user rules, so the user always has the last word: a
+    # pattern the user lists is skipped here, and the user rules below see (and may change) its output.
+    if ($vf ne "" && -f $vf && open(my $vh, "<", $vf)) {
+      my %vm; local $/ = "\n";
+      while (<$vh>) { chomp; next if /^\s*#/ || !/\|/;
+        my ($p, $r) = split(/\|/, $_, 2); s/^\s+|\s+$//g for $p, $r;
+        next if $p eq "" || $r eq "" || $up{lc $p};
+        $vm{lc $p} = $r; }
+      if (%vm) {
+        my $dec = utf8::decode($t); my %m;
+        for my $k (keys %vm) { my ($kk, $vv) = ($k, $vm{$k}); if ($dec) { utf8::decode($kk); utf8::decode($vv); } $m{lc $kk} = $vv; }
+        # One alternation, longest form first. Stricter edges than the user rules: never inside a file
+        # name, path, package, address or identifier ("Cargo.toml", ".github/", "@scope/x", "x_y",
+        # "versal.json" stay as written), since Senti is dictated into terminals.
+        my $alt = join "|", map { quotemeta } sort { length($b) <=> length($a) || $a cmp $b } keys %m;
+        $t =~ s/(?<![\p{N}\-.\/\@_:\\])(?<![^\P{L}\p{Han}\p{Hiragana}\p{Katakana}\p{Thai}\p{Hangul}\p{Lao}\p{Khmer}\p{Myanmar}])($alt)(?![\p{N}-])(?![^\P{L}\p{Han}\p{Hiragana}\p{Katakana}\p{Thai}\p{Hangul}\p{Lao}\p{Khmer}\p{Myanmar}])(?![.\/\@_:\\][\p{L}\p{N}])/$m{lc $1}/gi;
+        utf8::encode($t) if $dec;
+      }
+    }
+    if (@rules) {
       # Match on characters, not bytes: a letter or digit in any script (or "-") beside the match means
       # it is inside a word ("centi-meter", "centième"); a curly quote, an ellipsis or an inverted
       # exclamation mark is not a letter, so a rule still fires next to those.
@@ -408,7 +439,7 @@ clean_text() {
         $t =~ s/(?<![\p{N}-])(?<![^\P{L}\p{Han}\p{Hiragana}\p{Katakana}\p{Thai}\p{Hangul}\p{Lao}\p{Khmer}\p{Myanmar}])\Q$p\E(?![\p{N}-])(?![^\P{L}\p{Han}\p{Hiragana}\p{Katakana}\p{Thai}\p{Hangul}\p{Lao}\p{Khmer}\p{Myanmar}])/$r/gi; }
       utf8::encode($t) if $dec;
     }
-    print $t;' "$WF_REPLACEMENTS"
+    print $t;' "$WF_REPLACEMENTS" "$vf"
 }
 
 stop() {

@@ -55,7 +55,7 @@ This repo is the **source**. It is not where the app runs. `./install.sh` deploy
 
 | Repo file | Deploys to |
 |---|---|
-| `senti-*.sh`, `config.sh`, `ai-models.json`, `replacements.txt`, `prompts/`, `eval/` | `~/.config/senti/` |
+| `senti-*.sh`, `config.sh`, `ai-models.json`, `vocabulary.txt`, `replacements.txt`, `prompts/`, `eval/` | `~/.config/senti/` |
 | `senti.lua` | `~/.hammerspoon/init.lua` |
 | `io.senti.server.plist` (with `__HOME__` substituted) | `~/Library/LaunchAgents/` |
 | `app/` | `~/Applications/Senti.app` |
