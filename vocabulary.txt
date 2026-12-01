@@ -39,6 +39,8 @@ vs code|VS Code
 cube control|kubectl
 kube control|kubectl
 versal|Vercel
+versel|Vercel
+versil|Vercel
 superbase|Supabase
 superbases|Supabase
 fibase|Firebase
