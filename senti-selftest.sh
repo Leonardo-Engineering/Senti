@@ -1197,6 +1197,10 @@ V4="$(say_as es 'Una letra versal.')"
 case "$V1" in "Deploy it to Vercel, then check RevenueCat and the universal versatile setup."*) ok "the built-in vocabulary fixes product names and leaves longer words alone" ;; *) bad "built-in vocabulary gave '$V1'" ;; esac
 case "$V2|$V3" in *"to versal, then check RevenueCat"*"|"*"to versal, then check revenue cat"*) ok "the user's own rule and WF_VOCAB=0 both override the built-in vocabulary" ;; *) bad "vocabulary overrides: opt-out '$V2', off '$V3'" ;; esac
 case "$V4" in "Una letra versal."*) ok "the built-in vocabulary is not applied outside English" ;; *) bad "vocabulary in Spanish gave '$V4'" ;; esac
+V5="$(say_as en 'Edit versal.json, check ./claude.md and @versal/x, then deploy to versal.')"
+printf 'my host|versal\n' > "$VR"; V6="$(WF_REPLACEMENTS="$VR" say_as en 'Deploy to my host.')"
+case "$V5" in "Edit versal.json, check ./claude.md and @versal/x, then deploy to Vercel."*) ok "the built-in vocabulary never changes a file name, path or package" ;; *) bad "vocabulary inside names gave '$V5'" ;; esac
+case "$V6" in "Deploy to versal."*) ok "the user's rules run after the built-in vocabulary and keep the last word" ;; *) bad "vocabulary rewrote a user rule's output: '$V6'" ;; esac
 /bin/rm -f "$VR"
 case "$O1|$O3" in "Um, quiero um café."*"|Bom, um dia."*) ok "outside English, 'um' is kept as a word and only uh/erm/hmm are dropped" ;; *) bad "non-English cleanup gave '$O1' and '$O3'" ;; esac
 # Long dictations: the request asks for timestamps from 25 s up (without them whisper skipped
@@ -1398,7 +1402,7 @@ if [ "$CI" = 1 ] && [ -f "$SRC/tools/prompt-eval.py" ] && [ -f "$SRC/eval/cases2
   PEC="$(cd "$SRC" && SENTI_EVAL_CASES="eval/cases2.jsonl:eval/cases-long.jsonl" /usr/bin/python3 -B tools/prompt-eval.py check 2>&1 | /usr/bin/tail -1)"
   case "$PEC" in "ok "*) ok "eval cases are well-formed and no craft example is a case ($PEC)" ;; *) bad "tools/prompt-eval.py check: $PEC" ;; esac
   VCK="$(cd "$SRC" && /usr/bin/python3 -B tools/vocab-check.py 2>&1 | /usr/bin/tail -1)"
-  case "$VCK" in "ok "*) ok "the built-in vocabulary passes its check: no one-word fix is an ordinary word ($VCK)" ;; *) bad "tools/vocab-check.py: $VCK" ;; esac
+  case "$VCK" in *skipped*) bad "tools/vocab-check.py skipped the dictionary check: $VCK" ;; "ok "*) ok "the built-in vocabulary passes its check: no one-word fix is an ordinary word ($VCK)" ;; *) bad "tools/vocab-check.py: $VCK" ;; esac
   /usr/bin/grep -q 'cp "$HERE/vocabulary.txt" "$CFG/"' "$SRC/install.sh" && ok "install.sh always updates the built-in vocabulary" || bad "install.sh does not copy vocabulary.txt"
 fi
 SS="$CFG/senti-session.sh"

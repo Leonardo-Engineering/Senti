@@ -47,6 +47,8 @@ for p, t in rules:
     if k in seen:
         errors.append(f"duplicate form: {p!r} (also -> {seen[k]!r})")
     seen[k] = t
+    if not k.isascii():
+        errors.append(f"non-ASCII form: {p!r} (the user opt-out compares bytes, so keep forms ASCII)")
     if k in shipped:
         errors.append(f"also in replacements.txt: {p!r}")
     if " " not in k and words and k in words and k not in allow:

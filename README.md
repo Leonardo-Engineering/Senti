@@ -632,8 +632,8 @@ language is set in the menu bar; a `WF_LANG` line overrides the menu. Edit
 `replacements.txt` for vocabulary fixes (for example "cloud md" to `CLAUDE.md`) (each line is what Senti hears, a `|`, and what to type; case does not matter and a rule fires only on a whole word). Senti also ships a
 built-in vocabulary, `vocabulary.txt`, in the same format: forms the speech model was seen writing for product
 and developer names ("Versal" to Vercel, "revenue cat" to RevenueCat, "cube control" to kubectl). It is updated
-on every install, applied after your own rules, to English dictation only, and it changes no common word: "cloud"
-is never changed to Claude. To keep one form as heard, put it in `replacements.txt` unchanged (`versal|versal`);
+on every install, applied to English dictation only, never inside a file name, path or package name, and it
+changes no common word: "cloud" is never changed to Claude. Your own rules run after it and win. To keep one form as heard, put it in `replacements.txt` unchanged (`versal|versal`);
 `WF_VOCAB=0` turns the built-in vocabulary off. Edit
 `eval/cases.txt` for the older eval's cases (Prompt mode is measured with `eval/cases2.jsonl` in the
 repo; see CONTRIBUTING.md).
