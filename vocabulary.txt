@@ -74,7 +74,6 @@ i-term|iTerm
 
 # --- Languages, frameworks, libraries ---
 typescript|TypeScript
-type script|TypeScript
 java script|JavaScript
 next js|Next.js
 node js|Node.js
