@@ -1215,10 +1215,11 @@ for a in "$@"; do case "$a" in file=@*) f="${a#file=@}" ;; prompt=\<*) h="$(/bin
 id="$(/usr/bin/basename "$(/usr/bin/dirname "$f")")"
 case "$id" in
   r1) printf '%s' "Senti types what I say into any app on my Mac." ;;
-  r2) printf '%s' "Please check the numbers again before the meeting on Friday." ;;
+  r2) case "$h" in *Blank*) printf '%s' "" ;; *) printf '%s' "Please check the numbers again before the meeting on Friday." ;; esac ;;
   q1) case "$h" in *Boom*) printf '%s' "I work on Zed and Quorbit with my team. I work on Zed and Quorbit with my team." ;; *) printf '%s' "I work on Zed and Quorbit with my team." ;; esac ;;
   n1a|n1b) case "$h" in *Zed*) printf '%s' "Next I want to talk about Zed with you." ;; *) printf '%s' "Next I want to talk about zedd with you." ;; esac ;;
   n2a|n2b) case "$h" in *Boom*) printf '%s' "Next I want to talk about Boom with you." ;; *) printf '%s' "Next I want to talk about boomm with you." ;; esac ;;
+  n3a|n3b) case "$h" in *Blank*) printf '%s' "Next I want to talk about Blank with you." ;; *) printf '%s' "Next I want to talk about blanc with you." ;; esac ;;
   *) printf '%s' "Hello." ;;
 esac
 FAKECURL4
@@ -1226,7 +1227,7 @@ FAKECURL4
 VCR="$HOME/.cache/senti/vc-repl.txt"; printf 'cloud md|CLAUDE.md\n' > "$VCR"
 vc() { WF_SOX="$FSOX2" WF_CURL="$FCURL4" WF_REPLACEMENTS="$VCR" WF_TAIL_MS=0 bash "$CFG/senti-voicecheck.sh" "$@"; }
 echo en > "$LP"
-VCT=""; for id in r1 r2 q1 n1a n1b n2a n2b; do
+VCT=""; for id in r1 r2 q1 n1a n1b n2a n2b n3a n3b n4a n4b; do
   vc start "$id" >/dev/null 2>&1
   for _i in $(/usr/bin/seq 1 100); do [ -s "$HOME/.cache/senti/voicecheck/$id/capture.wav" ] && break; /bin/sleep 0.05; done
   VCT="$VCT|$(vc stop "$id" 2>/dev/null)"
@@ -1239,17 +1240,20 @@ VSUG="$(vc suggest 2>/dev/null)"
 case "$VSUG" in *'"Quorbit"'*) ok "voice check: names heard in the answer to the question are suggested" ;; *) bad "voice check suggest gave: $VSUG" ;; esac
 VCN="$(canary vc)"
 R1='Senti types what I say into any app on my Mac.'; NR='Next I want to talk about NAME with you.'
-VSPEC="{\"clips\":[{\"id\":\"r1\",\"ref\":\"$R1\"},{\"id\":\"r2\",\"ref\":\"Please check the numbers again before the meeting on Friday.\"},{\"id\":\"q1\"},{\"id\":\"n1a\",\"ref\":\"${NR/NAME/Zed}\",\"name\":\"Zed\"},{\"id\":\"n1b\",\"ref\":\"${NR/NAME/Zed}\",\"name\":\"Zed\"},{\"id\":\"n2a\",\"ref\":\"${NR/NAME/Boom}\",\"name\":\"Boom\"},{\"id\":\"n2b\",\"ref\":\"${NR/NAME/Boom}\",\"name\":\"Boom\"}],\"names\":[\"Zed\",\"Boom\",\"$VCN\"]}"
+VSPEC="{\"clips\":[{\"id\":\"r1\",\"ref\":\"$R1\"},{\"id\":\"r2\",\"ref\":\"Please check the numbers again before the meeting on Friday.\"},{\"id\":\"q1\"},{\"id\":\"n1a\",\"ref\":\"${NR/NAME/Zed}\",\"name\":\"Zed\"},{\"id\":\"n1b\",\"ref\":\"${NR/NAME/Zed}\",\"name\":\"Zed\"},{\"id\":\"n2a\",\"ref\":\"${NR/NAME/Boom}\",\"name\":\"Boom\"},{\"id\":\"n2b\",\"ref\":\"${NR/NAME/Boom}\",\"name\":\"Boom\"},{\"id\":\"n3a\",\"ref\":\"${NR/NAME/Blank}\",\"name\":\"Blank\"},{\"id\":\"n3b\",\"ref\":\"${NR/NAME/Blank}\",\"name\":\"Blank\"},{\"id\":\"n4a\",\"ref\":\"${NR/NAME/$VCN}\",\"name\":\"$VCN\"},{\"id\":\"n4b\",\"ref\":\"${NR/NAME/$VCN}\",\"name\":\"$VCN\"}],\"names\":[\"Boom\",\"Zed\",\"Blank\",\"$VCN\"]}"
 VOUT="$HOME/.cache/senti/vc-out.json"
 SENTI_IN="$VSPEC" vc analyze > "$VOUT" 2>/dev/null & VP=$!
 LEAK=0; while kill -0 "$VP" 2>/dev/null; do SNAP="$(psnap)"; case "$SNAP" in *"$VCN"*) LEAK=1 ;; esac; done; wait "$VP"
 VA="$(/bin/cat "$VOUT" 2>/dev/null)"
-case "$VA" in *'"why": "a repeated sentence"'*'"accepted": ["Zed"]'*'"dropped": ["Boom"]'*) ok "voice check: a name that fixes its takes is kept (Zed), one that doubles another take is dropped (Boom)" ;; *) bad "voice check analyze gave: $VA" ;; esac
+case "$VA" in *'"accepted": ["Zed"]'*'"dropped": ["Blank", "Boom"]'*) case "$VA" in *'"why": "a repeated sentence"'*) case "$VA" in *'"why": "a take lost its text"'*) ok "voice check: the name that caused the damage is dropped even when listed first (Boom doubles a take, Blank empties one), the good one stays (Zed)" ;; *) bad "voice check: a take that lost its text was not counted: $VA" ;; esac ;; *) bad "voice check: the repeat was not the reason: $VA" ;; esac ;; *) bad "voice check analyze gave: $VA" ;; esac
 case "$VA" in *'"Zed": {"status": "fix", "heard": "zedd", "fix": "zedd"}'*) ok "voice check: the same wrong form in both takes becomes a fix" ;; *) bad "voice check fix decision: $VA" ;; esac
 [ "$LEAK" = 0 ] && ok "voice check: typed names never appear on a command line (ps canary)" || bad "LEAK: a typed name was visible in ps during the voice check"
-SENTI_IN='{"accept":[{"name":"Zed","fix":"zedd"},{"name":"Quorbit","fix":null},{"name":"Contrie","fix":"country"}]}' vc save >/dev/null 2>&1
+SENTI_IN="{\"accept\":[{\"name\":\"Zed\",\"fix\":\"zedd\"},{\"name\":\"Quorbit\",\"fix\":null},{\"name\":\"Quorbit\",\"fix\":null},{\"name\":\"Contrie\",\"fix\":\"country\"},{\"name\":\"Clouds\",\"fix\":\"clouds\"},{\"name\":\"$VCN\",\"fix\":null}]}" vc save >/dev/null 2>&1 & VP=$!
+while kill -0 "$VP" 2>/dev/null; do SNAP="$(psnap)"; case "$SNAP" in *"$VCN"*) LEAK=1 ;; esac; done; wait "$VP"
 VS="$(/bin/cat "$VCR")"
-case "$VS" in *"# Voice check, "*"zedd|Zed"*"|Quorbit"*) case "$VS" in *"country|"*) bad "voice check saved a fix that is an ordinary word" ;; *) ok "voice check: save writes the fix and the hint-only name, never an ordinary-word fix" ;; esac ;; *) bad "voice check save wrote: $VS" ;; esac
+VQ="$(/usr/bin/grep -c '^|Quorbit$' "$VCR")"
+case "$VS" in *"# Voice check, "*"zedd|Zed"*"|Quorbit"*) case "$VS" in *"country|"*|*"clouds|"*) bad "voice check saved a fix that is an ordinary word (or its plural)" ;; *) [ "$VQ" = 1 ] && ok "voice check: save writes the fix and the hint-only name once, never an ordinary-word fix" || bad "voice check saved Quorbit $VQ times" ;; esac ;; *) bad "voice check save wrote: $VS" ;; esac
+[ "$LEAK" = 0 ] && ok "voice check: a typed name never appears on a command line while saving (ps canary)" || bad "LEAK: a typed name was visible in ps during save"
 vc clear >/dev/null 2>&1
 [ ! -e "$HOME/.cache/senti/voicecheck" ] && ok "voice check: clear deletes every recording" || bad "voice check recordings left after clear"
 /bin/rm -f "$VCR" "$VOUT" "$FCURL4"

@@ -37,7 +37,10 @@ case "${1:-}" in
     take "$2" start
     pid="$(cat "$VC/$2/sox.pid" 2>/dev/null || true)"
     # The hard cap: a take whose stop never comes (a closed window, a crash) still ends.
-    case "$pid" in ''|*[!0-9]*) ;; *) { /bin/sleep "$CAP"; kill -INT "$pid" 2>/dev/null; } >/dev/null 2>&1 & ;; esac
+    case "$pid" in ''|*[!0-9]*) ;; *)
+      { /bin/sleep "$CAP"
+        case "$(ps -ww -p "$pid" -o command= 2>/dev/null)" in *"$VC/$2/capture.wav") kill -INT "$pid" 2>/dev/null ;; esac
+      } >/dev/null 2>&1 & ;; esac
     vlog "take $2 started"
     ;;
   stop)
@@ -47,11 +50,14 @@ case "${1:-}" in
   suggest|analyze|save)
     [ "${WF_LANG:-en}" = "en" ] || { echo '{"error":"english-only"}'; exit 0; }
     SUB="$1" VC="$VC" DICT="$DICT" REPL="$WF_REPLACEMENTS" /usr/bin/python3 -I -c '
-import json, os, re, subprocess, sys, tempfile, shutil, time
+import json, os, re, subprocess, sys, tempfile, shutil, time, atexit
 SUB, VC, DICT, REPL = (os.environ[k] for k in ("SUB", "VC", "DICT", "REPL"))
 WORDS = set()
 if os.path.exists("/usr/share/dict/words"):
     WORDS = {w.strip().lower() for w in open("/usr/share/dict/words", errors="replace") if w.strip()}
+TMP = tempfile.mkdtemp(prefix="vc-"); os.chmod(TMP, 0o700)
+atexit.register(shutil.rmtree, TMP, True)
+DEADLINE = time.time() + float(os.environ.get("WF_VOICECHECK_DEADLINE", "300"))
 IDS = re.compile(r"^(r1|r2|q1|n([1-9]|10)[ab])$")
 NAME_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .\x27-]{0,39}$")
 norm = lambda s: re.findall(r"[a-z0-9\x27]+", (s or "").lower())
@@ -61,7 +67,11 @@ def name_ok(n):
 
 def hear(cid, repl):
     env = dict(os.environ, WF_RUN=os.path.join(VC, cid), WF_ENGINE="whisper", WF_SOUNDS="0", WF_REPLACEMENTS=repl)
-    out = subprocess.run(["/bin/bash", DICT, "transcribe"], env=env, capture_output=True, text=True).stdout.strip()
+    try:
+        out = subprocess.run(["/bin/bash", DICT, "transcribe"], env=env, capture_output=True, text=True,
+                             timeout=max(5, min(45, DEADLINE - time.time()))).stdout.strip()
+    except subprocess.TimeoutExpired:
+        return None
     return None if out.startswith("__WF_") or not out else out
 
 def repeats(t):
@@ -98,22 +108,38 @@ def heard_as(ref, hyp, name):
         elif i1 < len(P) < i2: hi = lo
     return " ".join(w.strip(".,!?;:") for w in O[lo:hi]).strip()
 
+def is_word(w):     # a dictionary word, or a plain plural / verb form of one ("clouds", "liked")
+    w = w.strip("\x27").lower()
+    if w in WORDS: return True
+    for suf, back in (("s", ""), ("es", ""), ("ed", ""), ("ed", "e"), ("ing", ""), ("ing", "e"), ("ies", "y"), ("\x27s", "")):
+        if w.endswith(suf) and len(w) > len(suf) + 2 and (w[: -len(suf)] + back) in WORDS: return True
+    return False
+
 def safe_fix(form, name):
-    if not form or len(form) > 40 or not form.isascii() or any(c in form for c in "|#\n"): return False
+    if not WORDS: return False           # no dictionary to check against: hints only, never a fix
+    if not isinstance(form, str) or not form or len(form) > 40 or not form.isascii() or any(c in form for c in "|#\n"): return False
     f = form.lower(); parts = f.split()
-    if f == name.lower(): return name.lower() not in WORDS and name != form   # capitals only
-    if len(parts) == 1: return f not in WORDS
-    return not all(p.strip("\x27") in WORDS for p in parts)
+    if f == name.lower(): return name != form and not all(is_word(p) for p in parts)   # capitals only
+    if len(parts) == 1: return not is_word(f)
+    return not all(is_word(p) for p in parts)
 
 def user_lines():
-    try: return open(REPL, encoding="utf-8").read()
+    try: return open(REPL, encoding="utf-8", errors="replace").read()
     except OSError: return ""
 
 def repl_with(lines):
-    d = tempfile.mkdtemp(prefix="vc-"); os.chmod(d, 0o700)
-    p = os.path.join(d, "r.txt"); body = user_lines()
+    p = tempfile.mkstemp(prefix="r-", suffix=".txt", dir=TMP)[1]; body = user_lines()
     open(p, "w", encoding="utf-8").write(body + ("" if body.endswith("\n") or not body else "\n") + "".join(l + "\n" for l in lines))
-    return p, d
+    return p, None
+
+def in_budget(name, lines):   # build_bias keeps 12 targets and 220 characters, after a project and a branch
+    tg = []
+    for l in (user_lines().splitlines() + lines):
+        if "|" in l and not l.lstrip().startswith("#"):
+            t = l.split("|", 1)[1].strip()
+            if t and t not in tg: tg.append(t)
+    hint = ", ".join(["a-project-name", "main"] + tg[:12])[:220]
+    return re.search(r"(?:^|, )" + re.escape(name) + r"(?:,|$)", hint) is not None
 
 def entry(name, fix):
     return (fix + "|" + name) if fix else ("|" + name)
@@ -155,7 +181,8 @@ if SUB == "save":
         if fix is not None and not safe_fix(fix, a["name"]): continue
         if fix and fix.lower() in have_pat: continue
         if not fix and a["name"] in have_tgt: continue
-        lines.append(entry(a["name"], fix))
+        lines.append(entry(a["name"], fix)); have_tgt.add(a["name"])
+        if fix: have_pat.add(fix.lower())
     if lines:
         with open(REPL, "a", encoding="utf-8") as f:
             f.write(("" if have.endswith("\n") or not have else "\n") + "# Voice check, " + time.strftime("%Y-%m-%d") + "\n" + "".join(l + "\n" for l in lines))
@@ -173,29 +200,40 @@ for n in names:
     if all(right(base[c["id"]], n) for c in mine):
         res[n] = {"status": "heard"}; continue
     forms = [heard_as(c["ref"], base[c["id"]], n) for c in mine]
+    if not in_budget(n, [entry(m, res[m]["fix"]) for m in accepted] + [entry(n, None)]):
+        res[n] = {"status": "no-room", "heard": forms[0] if forms else ""}; continue
     same = len(forms) >= 2 and all(f and f.lower() == forms[0].lower() for f in forms)
     fix = forms[0] if same and safe_fix(forms[0], n) else None
-    p, d = repl_with([entry(n, fix)])
+    p, _ = repl_with([entry(n, fix)])
     ok = all(right(hear(c["id"], p), n) for c in mine)
-    shutil.rmtree(d, ignore_errors=True)
     res[n] = {"status": ("fix" if fix else "hint") if ok else "not-helped", "heard": forms[0] if forms else "", "fix": fix}
     if ok: accepted.append(n)
 # The final set is checked on every other take: a name stays only if nothing else gets worse.
-dropped = []
-while accepted:
-    p, d = repl_with([entry(n, res[n]["fix"]) for n in accepted])
-    worse = None
+def damage(names_on):
+    if not names_on: return None
+    p, _ = repl_with([entry(n, res[n]["fix"]) for n in names_on])
     for c in clips:
-        t = hear(c["id"], p); b = base[c["id"]]
-        if t is None or b is None: continue
-        if repeats(t) and not repeats(b): worse = "a repeated sentence"
-        for n in accepted:
-            if c.get("name") != n and right(t, n) and not right(b, n) and n not in (c.get("ref") or ""): worse = "the name written where it was not said"
-        if c.get("ref") and c.get("name") not in accepted and errors(c["ref"], t) > errors(c["ref"], b): worse = "a new mistake in another take"
-        if worse: break
-    shutil.rmtree(d, ignore_errors=True)
+        b = base[c["id"]]
+        if b is None: continue
+        t = hear(c["id"], p)
+        if t is None: t = hear(c["id"], p)          # one retry for a passing server hiccup
+        if t is None: return "a take lost its text"
+        if repeats(t) and not repeats(b): return "a repeated sentence"
+        for n in names_on:
+            if c.get("name") != n and right(t, n) and not right(b, n) and n not in (c.get("ref") or ""): return "the name written where it was not said"
+        if c.get("ref") and c.get("name") not in names_on and errors(c["ref"], t) > errors(c["ref"], b): return "a new mistake in another take"
+    return None
+dropped = []
+while accepted and time.time() < DEADLINE:
+    worse = damage(accepted)
     if not worse: break
-    n = accepted.pop(); res[n]["status"] = "dropped"; res[n]["why"] = worse; dropped.append(n)
+    culprit = accepted[-1]
+    for n in accepted:                            # leave one out: the name whose removal clears the damage
+        if not damage([m for m in accepted if m != n]): culprit = n; break
+    accepted.remove(culprit); res[culprit]["status"] = "dropped"; res[culprit]["why"] = worse; dropped.append(culprit)
+if accepted and time.time() >= DEADLINE:
+    for n in accepted: res[n]["status"] = "not-checked"
+    dropped += accepted; accepted = []
 print(json.dumps({"names": res, "accepted": accepted, "dropped": dropped}))
 '
     ;;
