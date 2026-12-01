@@ -4,6 +4,8 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ## [Unreleased]
 
+## [1.4.0] 2026-12-01
+
 ### Added
 
 - A built-in vocabulary (`vocabulary.txt`, 53 fixes for 41 product and developer names) that ships with Senti
@@ -13,10 +15,9 @@ All notable changes to Senti. Dates are in US Eastern time.
   macOS voices (US, UK, Australian, Indian English) through both speech models, 1 Dec 2026. Ordinary words and
   phrases are never fixes ("cloud" stays cloud, "read me" stays read me), and nothing inside a file name, path
   or package name changes ("Cargo.toml", "import numpy" stay as written). English dictation only. Your own
-  `replacements.txt` runs after it and wins; `WF_VOCAB=0` turns it off. Checked before shipping: on one
-  person's 288 real recordings it changed 1 dictation, correctly ("Digital Ocean" to DigitalOcean), and wrote no
-  name that was not said; over 12,200 of that person's past dictations every fix it made was to a name they
-  meant (Vercel 63 times, RevenueCat 51), read by sample; on an unseen voice and new sentences the names were
+  `replacements.txt` runs after it and wins; `WF_VOCAB=0` turns it off. Checked before shipping: on real
+  recordings it wrote no name that was not said, and on past dictation text its fixes landed on the names that
+  were meant (read by sample); on a synthetic voice it was not built from, in new sentences, the names were
   spelled right in 118 of 168 mentions instead of 57, with no change anywhere else.
   `tools/vocab-check.py` rejects a fix that is an ordinary one-word English word, and CONTRIBUTING.md says how
   to add a name.
