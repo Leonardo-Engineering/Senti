@@ -156,12 +156,13 @@ if SUB == "suggest":
             for l in open(f, encoding="utf-8"):
                 if "|" in l and not l.lstrip().startswith("#"): known.add(l.split("|", 1)[1].strip().lower())
         except OSError: pass
-    # Runs of capitalised words are one name ("Golden Gate Bridge"); an ordinary word that only opens a
-    # sentence ("Please") is not a name; "I" never is.
-    toks = re.findall(r"[A-Za-z][A-Za-z0-9\x27-]*[A-Za-z0-9]|[A-Za-z]|[.!?]", t or "")
+    # Runs of capitalised words are one name ("Golden Gate Bridge"), but a comma, semicolon or colon
+    # ends one ("Zorvex, Vercel and Supabase" is three names, not "Zorvex Vercel"); an ordinary word
+    # that only opens a sentence ("Please") is not a name; "I" never is.
+    toks = re.findall(r"[A-Za-z][A-Za-z0-9\x27-]*[A-Za-z0-9]|[A-Za-z]|[.!?,;:]", t or "")
     out, run, run_start, start = [], [], False, True
     for w in toks + ["."]:
-        if w in ".!?" or not (w[0].isupper() and w != "I"):
+        if w in ".!?,;:" or not (w[0].isupper() and w != "I"):
             if run:
                 phrase = " ".join(run)
                 opener = len(run) == 1 and run_start and run[0].lower() in WORDS
