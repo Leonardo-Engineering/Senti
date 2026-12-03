@@ -203,6 +203,14 @@ for n in names:
     if all(right(base[c["id"]], n) for c in mine):
         res[n] = {"status": "heard"}; continue
     forms = [heard_as(c["ref"], base[c["id"]], n) for c in mine]
+    # Written two ways: the name stands in the answer to the question exactly as given (where a
+    # suggestion comes from), but its own takes spell it with other letters. Which spelling is right is
+    # unknown: a kept suggestion "Verzil" read aloud as Vercel would save vercel|Verzil, and even a
+    # hint-only |Verzil makes whisper write Verzil (seen 3 Dec 2026), so nothing is saved. Capitals
+    # alone ("linear" for Linear) are not another spelling.
+    other = [f for f in forms if f and f.lower() != n.lower()]
+    if other and base.get("q1") is not None and right(base["q1"], n):
+        res[n] = {"status": "spelling", "heard": other[0]}; continue
     if not in_budget(n, [entry(m, res[m]["fix"]) for m in accepted] + [entry(n, None)]):
         res[n] = {"status": "no-room", "heard": forms[0] if forms else ""}; continue
     same = len(forms) >= 2 and all(f and f.lower() == forms[0].lower() for f in forms)

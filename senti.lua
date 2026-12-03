@@ -2048,7 +2048,7 @@ local VC_W, VC_H = 640, 620
 local VC_CAP = 40          -- seconds; the engine has the same cap, this one also ends the take in the UI
 local VC_STEP_TAKE = { read1 = "r1", read2 = "r2", question = "q1" }
 local VC_STATUS = { heard = true, fix = true, hint = true, ["not-helped"] = true, ["no-room"] = true,
-                    ["no-take"] = true, dropped = true, ["not-checked"] = true }
+                    ["no-take"] = true, dropped = true, ["not-checked"] = true, spelling = true }
 
 function wf.vcTaking() return wf.vc.take ~= nil end
 -- A hotkey dictation while a take is recording would share the microphone and the whisper server
@@ -4350,6 +4350,7 @@ kbd { font: 600 13px/1 -apple-system, system-ui, sans-serif; padding: 3px 6px; b
     fix: function (r) { return "Will write " + r.name + " when it hears “" + (r.heard || r.fix) + "”."; },
     hint: function (r) { return "Will listen for " + r.name + "."; },
     "not-helped": function () { return "Senti could not learn this one from these takes."; },
+    spelling: function (r) { return "Senti wrote it two ways" + (r.heard ? " (“" + r.heard + "” when you read it)" : "") + ". Check the spelling; nothing is saved for it."; },
     "no-room": function () { return "Your vocabulary is full (12 names)."; },
     dropped: function (r) { return "Left out: it made another recording worse" + (r.why ? " (" + r.why + ")" : "") + "."; },
     "not-checked": function () { return "Not checked (took too long)."; },
@@ -4369,7 +4370,7 @@ kbd { font: 600 13px/1 -apple-system, system-ui, sans-serif; padding: 3px 6px; b
     var ul = el("ul", "rows");
     rows.forEach(function (r, k) {
       var li = el("li", "row"), pick = r.status === "fix" || r.status === "hint";
-      var text = el("div"), nm = el("span", "rn", r.name), out = el("p", "ro" + ((r.status === "dropped" || r.status === "not-helped") ? " warn" : ""), (OUT[r.status] || OUT.unknown)(r));
+      var text = el("div"), nm = el("span", "rn", r.name), out = el("p", "ro" + ((r.status === "dropped" || r.status === "not-helped" || r.status === "spelling") ? " warn" : ""), (OUT[r.status] || OUT.unknown)(r));
       out.id = "ro" + k;
       if (pick) {
         var cb = el("input", "cb"); cb.type = "checkbox"; cb.id = "cb" + k; cb.checked = !!checked[r.name];

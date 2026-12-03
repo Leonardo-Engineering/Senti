@@ -174,8 +174,9 @@ On a first install, before the key panel, a short voice check opens (about 2 min
 heard, and tests each name on your own recordings: a name it misheard becomes a fix only when the same wrong
 form came back both times and is not an ordinary word, and a name to listen for only when that makes its own
 takes come out right and no other take gets worse (a repeated sentence, the name written where it was not
-said, or a new mistake). You see the outcome for each name and choose what to save; nothing is written
-without your click. A dozen takes cannot show every mistake, so it does not promise any: you can edit the
+said, or a new mistake). A name your answer spells one way and its own takes another (a suggestion Senti
+misheard, for example) saves nothing: check its spelling. You see the outcome for each name and choose
+what to save; nothing is written without your click. A dozen takes cannot show every mistake, so it does not promise any: you can edit the
 lines it adds to `replacements.txt` at any time. English and the whisper engine only. The takes stay on your
 Mac and are deleted when the window closes.
 
