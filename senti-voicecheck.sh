@@ -127,6 +127,15 @@ SPELL_JS = ("ObjC.import(\"AppKit\"); var ws = ObjC.unwrap($.NSProcessInfo.proce
             "var sc = $.NSSpellChecker.sharedSpellChecker; ws.map(function (w) { return sc.checkSpellingOfStringStartingAt($(w), 0).location > 1e9 ? \"1\" : \"0\"; }).join(\"\\n\")")
 KNOWN = {}
 def spell_known(words):
+    # A word counts as known when any of its casings is ("github" is unknown, "Github" is not): saved rules
+    # match case-insensitively, so a fix for the lower-case form would rewrite the brand too.
+    def forms(w): return list(dict.fromkeys([w, w.lower(), w[:1].upper() + w[1:].lower()]))
+    flat = [f for w in words for f in forms(w)]
+    got = spell_raw(flat)
+    if got is None: return None
+    return {w: any(got[f] for f in forms(w)) for w in words}
+
+def spell_raw(words):
     todo = [w for w in dict.fromkeys(words) if w not in KNOWN]
     if todo:
         try:
@@ -194,7 +203,8 @@ if SUB == "suggest":
         m = re.match(r"^([A-Za-z][A-Za-z0-9-]*)\x27([A-Za-z]+)$", w)
         if not m: return w
         stem, tail = m.group(1), m.group(2).lower()
-        if tail != "s" or w.lower().endswith("n\x27t"): return ","
+        if tail in ("m", "re", "ve", "ll", "d", "t"): return ","   # I\x27m, we\x27re, they\x27ve, I\x27ll, I\x27d, don\x27t
+        if tail != "s": return w                                       # O\x27Brien, D\x27Angelo: a name with an apostrophe
         if stem.lower() in ("i", "it", "that", "there", "here", "what", "who", "he", "she", "let", "where", "how", "when", "this"): return ","
         return stem
     toks = [unclitic(w) for w in toks]

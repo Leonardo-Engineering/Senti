@@ -1262,7 +1262,7 @@ id="$(/usr/bin/basename "$(/usr/bin/dirname "$f")")"
 case "$id" in
   r1) printf '%s' "Senti types what I say into any app on my Mac." ;;
   r2) case "$h" in *Blank*) printf '%s' "" ;; *) printf '%s' "Please check the numbers again before the meeting on Friday." ;; esac ;;
-  q1) case "$h" in *Boom*) printf '%s' "I'm working on Quorbit, Tandor and Linear with Maro's team, and zedd. I'm working on Quorbit, Tandor and Linear with Maro's team, and zedd." ;; *) printf '%s' "I'm working on Quorbit, Tandor and Linear with Maro's team, and zedd." ;; esac ;;
+  q1) case "$h" in *Boom*) printf '%s' "I'm working on Quorbit, Tandor and Linear with Maro's team and O'Brien, and zedd. I'm working on Quorbit, Tandor and Linear with Maro's team and O'Brien, and zedd." ;; *) printf '%s' "I'm working on Quorbit, Tandor and Linear with Maro's team and O'Brien, and zedd." ;; esac ;;
   n1a|n1b) case "$h" in *Zed*) printf '%s' "Next I want to talk about Zed with you." ;; *) printf '%s' "Next I want to talk about zedd with you." ;; esac ;;
   n2a|n2b) case "$h" in *Boom*) printf '%s' "Next I want to talk about Boom with you." ;; *) printf '%s' "Next I want to talk about boomm with you." ;; esac ;;
   n3a|n3b) case "$h" in *Blank*) printf '%s' "Next I want to talk about Blank with you." ;; *) printf '%s' "Next I want to talk about blanc with you." ;; esac ;;
@@ -1278,7 +1278,7 @@ VCR="$HOME/.cache/senti/vc-repl.txt"; printf 'cloud md|CLAUDE.md\n' > "$VCR"
 FOSA="$HOME/.cache/senti/fakeosascript"
 /bin/cat > "$FOSA" <<'FAKEOSA'
 #!/bin/bash
-printf '%s\n' "$SENTI_WORDS" | while IFS= read -r w; do case "$(printf '%s' "$w" | /usr/bin/tr 'A-Z' 'a-z')" in email|google|okay|repo|country|clouds|blanc|kilo) echo 1 ;; *) echo 0 ;; esac; done
+printf '%s\n' "$SENTI_WORDS" | while IFS= read -r w; do [ "$w" = Github ] && { echo 1; continue; }; case "$(printf '%s' "$w" | /usr/bin/tr 'A-Z' 'a-z')" in email|google|okay|repo|country|clouds|blanc|kilo) echo 1 ;; *) echo 0 ;; esac; done
 FAKEOSA
 /bin/chmod 700 "$FOSA"
 vc() { WF_SOX="$FSOX2" WF_CURL="$FCURL4" WF_REPLACEMENTS="$VCR" WF_TAIL_MS=0 SENTI_OSASCRIPT="$FOSA" bash "$CFG/senti-voicecheck.sh" "$@"; }
@@ -1294,6 +1294,7 @@ vc start "../escape" >/dev/null 2>&1; VBAD=$?
 [ "$VMODE" = 700 ] && [ "$VBAD" = 2 ] && ok "voice check: recordings in a 700 folder, and a take id that is not on the fixed list is refused" || bad "voice check folder mode $VMODE, bad id exit $VBAD"
 VSUG="$(vc suggest 2>/dev/null)"
 case "$VSUG" in *'"suggestions": ["Quorbit", "Tandor", "Linear", "Maro"'*) case "$VSUG" in *'"I'"'"'m"'*) bad "voice check suggested a contraction: $VSUG" ;; *) ok "voice check: names heard in the answer are suggested, a comma list as separate names, a possessive as its stem, never a contraction" ;; esac ;; *) bad "voice check suggest gave: $VSUG" ;; esac
+OB="O'Brien"; case "$VSUG" in *"\"$OB\""*) ok "voice check: a name with an apostrophe (O'Brien) is still suggested" ;; *) bad "voice check dropped a name with an apostrophe: $VSUG" ;; esac
 VCN="$(canary vc)"
 R1='Senti types what I say into any app on my Mac.'; NR='Next I want to talk about NAME with you.'
 VSPEC="{\"clips\":[{\"id\":\"r1\",\"ref\":\"$R1\"},{\"id\":\"r2\",\"ref\":\"Please check the numbers again before the meeting on Friday.\"},{\"id\":\"q1\"},{\"id\":\"n1a\",\"ref\":\"${NR/NAME/Zed}\",\"name\":\"Zed\"},{\"id\":\"n1b\",\"ref\":\"${NR/NAME/Zed}\",\"name\":\"Zed\"},{\"id\":\"n2a\",\"ref\":\"${NR/NAME/Boom}\",\"name\":\"Boom\"},{\"id\":\"n2b\",\"ref\":\"${NR/NAME/Boom}\",\"name\":\"Boom\"},{\"id\":\"n3a\",\"ref\":\"${NR/NAME/Blank}\",\"name\":\"Blank\"},{\"id\":\"n3b\",\"ref\":\"${NR/NAME/Blank}\",\"name\":\"Blank\"},{\"id\":\"n4a\",\"ref\":\"${NR/NAME/$VCN}\",\"name\":\"$VCN\"},{\"id\":\"n4b\",\"ref\":\"${NR/NAME/$VCN}\",\"name\":\"$VCN\"},{\"id\":\"n5a\",\"ref\":\"${NR/NAME/Quorbit}\",\"name\":\"Quorbit\"},{\"id\":\"n5b\",\"ref\":\"${NR/NAME/Quorbit}\",\"name\":\"Quorbit\"},{\"id\":\"n6a\",\"ref\":\"${NR/NAME/Linear}\",\"name\":\"Linear\"},{\"id\":\"n6b\",\"ref\":\"${NR/NAME/Linear}\",\"name\":\"Linear\"}],\"names\":[\"Boom\",\"Zed\",\"Linear\",\"Blank\",\"$VCN\",\"Quorbit\"]}"
@@ -1306,11 +1307,11 @@ case "$VA" in *'"Zed": {"status": "fix", "heard": "zedd", "fix": "zedd"}'*) ok "
 case "$VA" in *'"Quorbit": {"status": "spelling", "heard": "Corbit"}'*) ok "voice check: a name the answer spells one way and its own takes another saves nothing (no fix, no hint)" ;; *) bad "voice check: a name written two ways was not refused: $VA" ;; esac
 case "$VA" in *'"Linear": {"status": "hint", "heard": "linear", "fix": null}'*) ok "voice check: capitals alone are not another spelling (Linear in the answer, linear in its takes: a hint)" ;; *) bad "voice check: a capitals-only difference was refused: $VA" ;; esac
 [ "$LEAK" = 0 ] && ok "voice check: typed names never appear on a command line (ps canary)" || bad "LEAK: a typed name was visible in ps during the voice check"
-SENTI_IN="{\"accept\":[{\"name\":\"Zed\",\"fix\":\"zedd\"},{\"name\":\"Quorbit\",\"fix\":null},{\"name\":\"Quorbit\",\"fix\":null},{\"name\":\"Torvane\",\"fix\":\"country\"},{\"name\":\"Clouds\",\"fix\":\"clouds\"},{\"name\":\"Emil\",\"fix\":\"email\"},{\"name\":\"Kilo\",\"fix\":\"42\"},{\"name\":\"$VCN\",\"fix\":null}]}" vc save >/dev/null 2>&1 & VP=$!
+SENTI_IN="{\"accept\":[{\"name\":\"Zed\",\"fix\":\"zedd\"},{\"name\":\"Quorbit\",\"fix\":null},{\"name\":\"Quorbit\",\"fix\":null},{\"name\":\"Torvane\",\"fix\":\"country\"},{\"name\":\"Clouds\",\"fix\":\"clouds\"},{\"name\":\"Emil\",\"fix\":\"email\"},{\"name\":\"Kilo\",\"fix\":\"42\"},{\"name\":\"Gitub\",\"fix\":\"github\"},{\"name\":\"$VCN\",\"fix\":null}]}" vc save >/dev/null 2>&1 & VP=$!
 while kill -0 "$VP" 2>/dev/null; do SNAP="$(psnap)"; case "$SNAP" in *"$VCN"*) LEAK=1 ;; esac; done; wait "$VP"
 VS="$(/bin/cat "$VCR")"
 VQ="$(/usr/bin/grep -c '^|Quorbit$' "$VCR")"
-case "$VS" in *"# Voice check, "*"zedd|Zed"*"|Quorbit"*) case "$VS" in *"country|"*|*"clouds|"*|*"email|"*|*"42|"*) bad "voice check saved a fix that is an ordinary word, a modern word the old list lacks, or a number" ;; *) [ "$VQ" = 1 ] && ok "voice check: save writes the fix and the hint-only name once, never a fix that is an ordinary word (email included) or a number" || bad "voice check saved Quorbit $VQ times" ;; esac ;; *) bad "voice check save wrote: $VS" ;; esac
+case "$VS" in *"# Voice check, "*"zedd|Zed"*"|Quorbit"*) case "$VS" in *"country|"*|*"clouds|"*|*"email|"*|*"42|"*|*"github|"*) bad "voice check saved a fix that is an ordinary word, a modern word the old list lacks, or a number" ;; *) [ "$VQ" = 1 ] && ok "voice check: save writes the fix and the hint-only name once, never a fix that is an ordinary word (email included) or a number" || bad "voice check saved Quorbit $VQ times" ;; esac ;; *) bad "voice check save wrote: $VS" ;; esac
 [ "$LEAK" = 0 ] && ok "voice check: a typed name never appears on a command line while saving (ps canary)" || bad "LEAK: a typed name was visible in ps during save"
 # The hint Senti sends is cut at 220 characters on a whole name (a fragment would steer whisper toward a
 # word nobody said), and a long git branch counts for at most 40 characters: the voice check's budget
