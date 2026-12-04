@@ -1168,7 +1168,7 @@ FSOX2="$HOME/.cache/senti/fakesox2"; FCURL="$HOME/.cache/senti/fakecurl"; CARGS=
 /bin/cat > "$FSOX2" <<'FAKESOX'
 #!/usr/bin/perl
 use strict; my @a = @ARGV;
-if (grep { $_ eq "stat" } @a) { printf STDERR "Maximum amplitude:     0.500000\nLength (seconds):      %s\n", ($ENV{FAKE_LEN} || "2.000000"); exit 0; }
+if (grep { $_ eq "stat" } @a) { printf STDERR "Maximum amplitude:     0.500000\nLength (seconds):      %s\nRMS     amplitude:     %s\n", ($ENV{FAKE_LEN} || "2.000000"), ($ENV{FAKE_RMS} || "0.050000"); exit 0; }
 my $f = $a[-1]; $SIG{INT} = sub { exit 0 };
 open(my $fh, ">", $f) or exit 1; select($fh); $| = 1; print "\0" x 44;
 while (1) { print "\1" x 2048; select(undef, undef, undef, 0.064); }
@@ -1185,6 +1185,12 @@ O2="$(say_as en 'So, um, open the file.')";  A2="$(/usr/bin/grep -c '^language=e
 O3="$(say_as auto 'Bom, um dia.')";          A3="$(/usr/bin/grep -c '^language=auto$' "$CARGS" 2>/dev/null || true)"
 [ "$A1$A2$A3" = "111" ] && ok "each transcription request carries the chosen language (es, en, auto)" || bad "language in the request: es=$A1 en=$A2 auto=$A3"
 [ "$O2" = "Open the file. " ] || [ "$O2" = "Open the file." ] && ok "English keeps its filler rules" || bad "English cleanup gave '$O2'"
+# Whisper's stock phrase over a near-silent clip (a brushed key): dropped as a tap only when the WHOLE
+# transcript is the phrase AND the clip is quiet; the same words spoken aloud, or inside a sentence, stay.
+Q1="$(FAKE_RMS=0.0015 say_as en 'Thank you.')"; Q2="$(FAKE_RMS=0.0180 say_as en 'Thank you.')"
+Q3="$(FAKE_RMS=0.0015 say_as en 'Thank you for the update.')"; Q4="$(FAKE_RMS=0.0015 say_as en '...')"
+[ "$Q1" = "__WF_TAP__" ] && [ "$Q4" = "__WF_TAP__" ] && ok "a stock phrase (\"Thank you.\", \"...\") on a quiet clip is dropped as a tap" || bad "stock phrase on a quiet clip gave '$Q1' and '$Q4'"
+case "$Q2|$Q3" in "Thank you.|Thank you for the update.") ok "a spoken \"Thank you.\" and a sentence that starts with it are typed" ;; *) bad "thank-you guard dropped real speech: '$Q2' / '$Q3'" ;; esac
 # Built-in vocabulary: forms whisper writes for product names are fixed in English, never inside a
 # longer word, never when the user's replacements.txt names the same form, off with WF_VOCAB=0, and
 # not in other languages ("versal" is a Spanish word).

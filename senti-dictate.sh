@@ -178,6 +178,24 @@ build_bias() {
 # speech). Exit 0 when the text repeats. On real recordings (1 Dec 2026) the short-clip window
 # (audio_ctx) typed a whole one-sentence request twice under the hint built for one project, and
 # once without audio_ctx.
+# Whisper writes "Thank you." (and a few other stock phrases) over near-silent audio: a brushed key
+# whose click clears the peak gate. Measured on the owner's real clips (4 Dec 2026, 314 clips through
+# this path): the 3 outputs that were only such a phrase came from clips under 0.5 s with an RMS of
+# 0.0012 to 0.0036 after the first 50 ms; every short clip with real words had 0.0053 or more, and a
+# real spoken "thanks" 0.018. So a WHOLE transcript that is one of these phrases, from a clip whose RMS
+# (key click left out) is under WF_HALLUCINATION_RMS (0.005), is dropped as a tap. The extra sox pass
+# runs only when the text is one of the phrases; no measurement means the text is kept (fail open).
+# Tried and rejected on the same clips: whisper's VAD (lost 62 words of one dictation, 57 clips worse
+# against 42 better) and trimming quiet audio at the end (109 clips worse against 15 better).
+quiet_phrase() {
+  printf '%s' "$1" | /usr/bin/perl -e 'local $/; my $t = <STDIN>; $t = "" unless defined $t; $t =~ s/^\s+|\s+$//g;
+    exit(($t =~ /^(?:thank you(?: very much)?|thanks|thank you for watching|thanks for watching|bye|you)[.!]*$/i || $t =~ /^\.+$/) ? 0 : 1)' || return 1
+  local rms
+  rms="$("$WF_SOX" "$WF_AUDIO" -n trim 0.05 stat 2>&1 | /usr/bin/awk '/^RMS[ \t]+amplitude/ { print $3; exit }')"
+  case "$rms" in ''|*[!0-9.e-]*) return 1 ;; esac
+  /usr/bin/awk -v r="$rms" -v t="${WF_HALLUCINATION_RMS:-0.005}" 'BEGIN { exit !(r + 0 < t + 0) }'
+}
+
 has_repeat() {
   /usr/bin/perl -CS -e '
     local $/; my $t = <STDIN>; $t = "" unless defined $t;
@@ -258,6 +276,7 @@ EOF
     prc=$?
     if [ "$prc" -eq 0 ] && [ -n "${praw//[[:space:]]/}" ]; then
       log "engine: parakeet (${dur:-?}s clip)"
+      if quiet_phrase "$praw"; then log "silence gate: a stock phrase on a quiet ${dur:-?}s clip, dropped as a tap"; echo "__WF_TAP__"; return 0; fi
       clean_text "$praw"
       return 0
     fi
@@ -344,6 +363,11 @@ EOF
   if [ "$rc" -ne 0 ]; then
     log "transcription failed (curl exit $rc, ${dur:-?}s clip)"
     echo "__WF_TRANSCRIBE_FAILED__"
+    return 0
+  fi
+  if quiet_phrase "$raw"; then
+    log "silence gate: a stock phrase on a quiet ${dur:-?}s clip, dropped as a tap"
+    echo "__WF_TAP__"
     return 0
   fi
   clean_text "$raw"
