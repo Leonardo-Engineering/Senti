@@ -21,7 +21,7 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 - A quick tap of a hotkey no longer types "Thank you.": whisper writes that phrase (and a few others) over
   near-silent audio, and a transcript that is only such a phrase from a quiet clip is now dropped. A spoken
-  "Thank you." is still typed. Whisper can still add one at the end of a long dictation (2 of 314 real clips).
+  "Thank you." is still typed. Whisper can still add one at the end of a long dictation.
 - Command mode no longer deletes `<<<` and `>>>` from the selected text, so code such as a CUDA launch, a
   Python doctest, a here-string or a merge conflict marker comes back intact.
 - Command mode keeps the selected text's first-line indentation and its trailing newline, so a transformed
