@@ -4,6 +4,8 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ## [Unreleased]
 
+## [1.4.1] 2026-12-04
+
 ### Added
 
 - The engine for a voice check (`senti-voicecheck.sh`; the window that uses it comes next): it hears short
@@ -33,6 +35,12 @@ All notable changes to Senti. Dates are in US Eastern time.
   pause is dropped and the sentence stays whole.
 - Dictation keeps a first word with a capital inside it as said: "iPhone", "macOS" and "eBay" no longer
   become "IPhone", "MacOS" and "EBay". Other results still start with a capital letter.
+
+### Changed
+
+- The key panel's per-prompt cost estimate now uses the measured median of a Prompt rewrite without a
+  screenshot (about 1,700 tokens in and 40 out): $0.00019 for gpt-6-luna, as the website says. It assumed 1,500 in
+  and 250 out before ($0.00028).
 
 ## [1.4.0] 2026-12-01
 
