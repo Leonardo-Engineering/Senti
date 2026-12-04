@@ -19,7 +19,7 @@ Senti is free and MIT licensed, with no account.
 
 *Senti* is Italian for "listen."
 
-**Contents:** [Install](#install) · [AI key](#add-an-ai-key-optional) · [Prompt mode](#prompt-mode-what-you-said-written-with-care) · [Modes](#modes) · [Speed](#speed) · [Models](#bring-your-own-ai) · [Second brain](#second-brain) · [Privacy](#privacy-and-security) · [Uninstall](#uninstall) · [How it works](#how-it-works) · [Config](#config)
+**Contents:** [Install](#install) · [AI key](#add-an-ai-key-optional) · [Prompt mode](#prompt-mode-what-you-said-written-with-care) · [Modes](#modes) · [Speed](#speed) · [Voice check](#voice-check) · [Models](#bring-your-own-ai) · [Second brain](#second-brain) · [Privacy](#privacy-and-security) · [Uninstall](#uninstall) · [How it works](#how-it-works) · [Config](#config)
 
 ## What it looks like
 
@@ -165,6 +165,22 @@ bash ~/.config/senti/senti-key.sh clear openai    # removes it
 
 Never type or paste a key into a command line (an `echo` into a file, for example): it stays in your
 shell history.
+
+## Voice check
+
+New, not in a release yet (see CHANGELOG.md, Unreleased). On a first install, before the key panel, a short voice check opens (about 2 minutes; the menu bar's
+**Voice check…** runs it again). You read 2 sentences, answer 1 question, and say the names you use
+(projects, tools, people), each twice: up to 10 names of up to 4 words and 40 characters, in plain letters, digits, spaces,
+`.`, `'` and `-` (no accented letters yet). Senti hears every take with its own dictation path, shows what it
+heard, and tests each name on your own recordings: a name it misheard becomes a fix only when the same wrong
+form came back both times and is not an ordinary word, and a name to listen for only when that makes its own
+takes come out right and no other take gets worse (a repeated sentence, the name written where it was not
+said, or a new mistake). A name your answer spells one way and its own takes another (a suggestion Senti
+misheard, for example) saves nothing: check its spelling. You see the outcome for each name and choose
+what to save; nothing is written without your click. A dozen takes cannot show every mistake, so it does not promise any: you can edit the
+lines it adds to `replacements.txt` at any time. English and the whisper engine only. The takes stay on your
+Mac and are deleted when the window closes. With Parakeet as the speed setting, the check records with
+whisper, and a saved name to listen for helps whisper only.
 
 ## Prompt mode: what you said, written with care
 
@@ -616,6 +632,7 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
 
 - `senti-serve.sh`: the warm whisper.cpp server (launchd `io.senti.server`).
 - `senti-dictate.sh`: record, stop, transcribe, clean, silence gate, dictionary.
+- `senti-voicecheck.sh`: the voice check's takes, the name tests on your own recordings, and saving what you keep.
 - `senti-ai.sh`: the one AI call, text and vision, for every provider. Prepends the operating layer.
 - `senti-key.sh`: stores, tests and reports keys (Keychain), and picks the provider and model.
 - `senti-target.sh` / `senti-session.sh` / `senti-brain.sh`: per-model notes (off by default), per-window memory, notes.
