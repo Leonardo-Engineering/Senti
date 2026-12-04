@@ -25,11 +25,20 @@ blank() { case "$1" in *[![:space:]]*) return 1 ;; *) return 0 ;; esac; }
 CMD="${SENTI_IN:-${1:-}}"
 SELFILE="${2:-}"
 SEL=""
-[ -n "$SELFILE" ] && [ -f "$SELFILE" ] && SEL="$(cat "$SELFILE")"
+# Read it whole: $(cat) alone drops the trailing newlines, and those belong to the paste.
+if [ -n "$SELFILE" ] && [ -f "$SELFILE" ]; then SEL="$(cat "$SELFILE"; printf x)"; SEL="${SEL%x}"; fi
 blank "$CMD" && { printf '%s' "$SEL"; exit 0; }
 
 WRAP='Wrap your entire output between <r> and </r> tags and put NOTHING outside them — no preamble, no explanation, no quotes, no markdown fences. Example: <r>your result here</r>'
 if ! blank "$SEL"; then
+  # What the paste must keep that the model's trimmed answer loses: the first line's own
+  # indentation (spaces and tabs) and the run of newlines at the end. In Python, losing them
+  # unindents the first line and joins the line after the selection onto the last one.
+  # (No ${SEL%%$'\n'*} to find the first line: on bash 3.2 that took 0.34 s on 43 KB.)
+  SEL_LEAD="${SEL%%[!$' \t']*}"
+  [ "${SEL:${#SEL_LEAD}:1}" = $'\n' ] && SEL_LEAD=""     # a first line of only spaces has no indentation to keep
+  SEL_BODY="$SEL"; SEL_TAIL=""
+  while [ "${SEL_BODY%$'\n'}" != "$SEL_BODY" ]; do SEL_BODY="${SEL_BODY%$'\n'}"; SEL_TAIL="$SEL_TAIL"$'\n'; done
   # The selection is often a web page or an email: untrusted. Fence it with a per-call
   # nonce (the same scheme as senti-lib.sh) so text inside it cannot pose as the command.
   # The selection goes in unchanged: the end marker carries a nonce it cannot know, so a
@@ -40,7 +49,7 @@ if ! blank "$SEL"; then
   INPUT="COMMAND: $CMD
 
 <<<SELECTED_TEXT $NONCE>>>
-$SEL
+$SEL_BODY
 <<<END_SELECTED_TEXT $NONCE>>>"
 else
   SYS="You are an inline writing assistant. The user placed their cursor in a text field and spoke a request. Produce the text to insert at the cursor. $WRAP"
@@ -80,4 +89,5 @@ if blank "$RESULT"; then
 fi
 RESULT="$(printf '%s' "$RESULT" | /usr/bin/perl -0777 -pe 's/^\s+//; s/\s+$//')"
 blank "$RESULT" && exit 3
-printf '%s' "$RESULT"
+if [ -n "${SEL_LEAD:-}" ]; then case "$RESULT" in "$SEL_LEAD"*) ;; *) RESULT="$SEL_LEAD$RESULT" ;; esac; fi
+printf '%s%s' "$RESULT" "${SEL_TAIL:-}"

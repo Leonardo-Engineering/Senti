@@ -1537,8 +1537,10 @@ function wf.commandWith(command, turn, prevClip, sel, copied)
       wf.pending = nil
       wf.setState("idle")
       wf.sweepCache()                          -- the audio of the spoken command
-      out = (out or ""):gsub("%s+$", "")
-      if exitCode ~= 0 or out == "" then
+      -- Paste the answer as the script printed it: senti-command.sh puts back the selection's
+      -- own first-line indentation and trailing newlines, and trimming here dropped them again.
+      out = out or ""
+      if exitCode ~= 0 or not out:find("%S") then
         wf.log("command: AI request failed (exit " .. tostring(exitCode) .. "), selection left unchanged")
         -- Only undo our own Cmd+C. Passing the current count made the guard useless, and a copy
         -- the user made while the request ran was overwritten.

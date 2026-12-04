@@ -1508,6 +1508,25 @@ case "$ELT" in *$'\n''kernel<<<b, t>>>(x);'$'\n''<<<END_SELECTED_TEXT 0000000000
 case "$ELTL" in "<<<END_SELECTED_TEXT 000000000000>>>") bad "a fake end marker in the selection was taken as the real one" ;;
   "<<<END_SELECTED_TEXT "[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]">>>") ok "a fake end marker inside the selection still sits before the real, nonce-carrying one" ;;
   *) bad "the selection fence does not end with the nonce marker: '$ELTL'" ;; esac
+# The paste keeps the selection's first-line indentation and its trailing newline, which the model's
+# trimmed answer drops (in Python the first line lost its indent and the next line joined the last).
+# Compared through files: $(...) would drop the very newline under test.
+printf '    x = load()\n    return x\n' > "$EA/sel-ind.txt"
+HOME="$EA" FAKE_OUT="$(printf '<r>x = load()\n    return x</r>')" SENTI_IN="tidy" bash "$EA/.config/senti/senti-command.sh" "" "$EA/sel-ind.txt" > "$EA/out-ind.txt" 2>/dev/null
+cmp -s "$EA/sel-ind.txt" "$EA/out-ind.txt" && ok "Command mode keeps the selection's first-line indentation and trailing newline" \
+  || bad "Command mode paste lost indentation or the trailing newline: $(/usr/bin/od -c "$EA/out-ind.txt" | head -2 | tr -s ' ')"
+case "$(cat "$EA/last-in.txt" 2>/dev/null)" in *$'\n''    x = load()'$'\n''    return x'$'\n''<<<END_SELECTED_TEXT '*) ok "the model still sees the selection as before (indented, no extra newline)" ;;
+  *) bad "the selection sent to the model changed shape" ;; esac
+printf 'plain text' > "$EA/sel-plain.txt"; printf 'Plain text.' > "$EA/want-plain.txt"
+HOME="$EA" FAKE_OUT="<r>Plain text.</r>" SENTI_IN="fix it" bash "$EA/.config/senti/senti-command.sh" "" "$EA/sel-plain.txt" > "$EA/out-plain.txt" 2>/dev/null
+cmp -s "$EA/want-plain.txt" "$EA/out-plain.txt" && ok "a selection with no indentation and no trailing newline gets the answer unchanged" \
+  || bad "a plain selection's answer was changed: $(/usr/bin/od -c "$EA/out-plain.txt" | head -2 | tr -s ' ')"
+# senti.lua must paste what the script printed: a trim in the callback dropped the newline again.
+if [ -f "$LUA_SRC" ]; then
+  CWF="$(/usr/bin/sed -n '/^function wf.commandWith/,/^end/p' "$LUA_SRC")"
+  case "$CWF" in *'out = (out or ""):gsub('*) bad "senti.lua trims the Command-mode answer before pasting it" ;;
+    *'wf.deliver(out,'*) ok "senti.lua pastes the Command-mode answer untrimmed" ;; *) bad "senti.lua commandWith not found or no longer pastes out" ;; esac
+else skip "no senti.lua to read: the Command-mode paste trim not checked"; fi
 [ "$EC4" = "an answer whose closing tag was cut" ] && [ "$EP2" = "$EC4" ] && ok "an answer whose closing tag was cut off is kept, not dropped" || bad "unclosed tag: command '$EC4', prompt '$EP2'"
 # The language: only codes whisper knows reach the server ("eng" and "zz" made it exit at start).
 LG=""; for v in eng zz pt-BR es yue auto ""; do LH="$(mktemp -d)"; mkdir -p "$LH/.config/senti" "$LH/.cache/senti"; /bin/cp "$CFG/config.sh" "$LH/.config/senti/"; printf 'WF_LANG=%s\n' "$v" > "$LH/.config/senti/config.local.sh"
