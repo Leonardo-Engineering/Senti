@@ -733,6 +733,26 @@ case "$HV" in *"over guesses"*) bad "the vault digest header still says to trust
   *"own notes (reference only"*) ok "the vault digest header says reference only" ;; *) bad "the vault digest header lost its reference-only wording" ;; esac
 /usr/bin/grep -q 'over guesses' "$CFG/senti-brain.sh" && bad "senti-brain.sh still tells the rewriter to trust notes over guesses" \
   || ok "no digest header in senti-brain.sh says over guesses"
+# The gate on notes saved with CRLF line endings, an EMPTY Senti section, and a lower-case heading.
+# Each is driven through a heavy turn (what really leaves), with a private canary outside the section.
+bheavy() { WF_BRAIN=1 WF_VAULT="$SBT/vault" WF_BRAIN_DIRS=Projects SENTI_SLABEL="$1 — ⠐ x — claude" SENTI_SKEY="" \
+  bash -c 'source "$HOME/.config/senti/config.sh"; source "$HOME/.config/senti/senti-lib.sh"; senti_ctx_for_intent "think hard about it"' 2>/dev/null; }
+mkdir -p "$SBT/vault/Projects/crlfproj" "$SBT/vault/Projects/emptysecproj" "$SBT/vault/Projects/lowersecproj"
+printf -- '---\r\ntags: fm-canary\r\n---\r\n# crlfproj\r\nprivate-crlf-line\r\n\r\n## Senti\r\nCRLF section text.\r\n\r\n## Private\r\nprivate-crlf-after\r\n' > "$SBT/vault/Projects/crlfproj/crlfproj.md"
+printf '# emptysecproj\nprivate-empty-line\n\n## Senti\n## Private\nprivate-empty-after\n' > "$SBT/vault/Projects/emptysecproj/emptysecproj.md"
+printf '# lowersecproj\nprivate-lower-line\n\n## senti\nLower-case section text.\n\n## Private\nprivate-lower-after\n' > "$SBT/vault/Projects/lowersecproj/lowersecproj.md"
+BCR="$(bheavy crlfproj)"
+case "$BCR" in *fm-canary*|*private-crlf*|*$'\r'*) bad "a CRLF note sent frontmatter, a private line or a CR: ${BCR:0:120}" ;;
+  *"CRLF section text."*) ok "a note saved with CRLF line endings sends only its Senti section" ;; *) bad "a CRLF note sent no Senti section" ;; esac
+NPREP0="$(/usr/bin/grep -c "prepared 'emptysecproj.md' 0 chars" "$WF_LOG" 2>/dev/null)"
+BEM="$(bheavy emptysecproj)"
+NPREP1="$(/usr/bin/grep -c "prepared 'emptysecproj.md' 0 chars" "$WF_LOG" 2>/dev/null)"
+case "$BEM" in *private-empty*) bad "an empty Senti section fell through and sent other lines of the note" ;;
+  *) [ "$NPREP1" -gt "$NPREP0" ] && ok "an empty Senti section sends nothing from the note, and the log says 0 chars" \
+       || bad "an empty Senti section sent nothing but logged no 0-chars line" ;; esac
+BLO="$(bheavy lowersecproj)"
+case "$BLO" in *private-lower*) bad "a lower-case ## senti heading was not recognised: other lines were sent" ;;
+  *"Lower-case section text."*) ok "a lower-case ## senti heading is recognised as the Senti section" ;; *) bad "a lower-case ## senti note sent nothing" ;; esac
 /usr/bin/grep -q "sent: vault 'selftestproj.md'" "$WF_LOG" && ok "a heavy turn logs sent: vault '<note>' N chars" || bad "no sent: vault line on a heavy turn"
 /usr/bin/grep -q "brain: prepared 'selftestproj.md'" "$WF_LOG" && ok "building the digest logs brain: prepared (not sent)" || bad "no brain: prepared line"
 # Symlinks out of the listed folders: a symlinked folder on a map entry's path, a note that
