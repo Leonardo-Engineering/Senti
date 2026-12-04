@@ -13,7 +13,7 @@ describes the code in this repository as of 17 November 2026.
 |---|---|---|
 | **Dictate** (hold right ⌥) | Nothing. The audio goes to the speech server on `127.0.0.1`, on your Mac. | nowhere |
 | **Voice check** (first install, or the menu) | Nothing. Your takes go to the same speech server on `127.0.0.1`. | nowhere |
-| **Prompt** (hold right ⌘) | Your words. Senti's own instructions (from `prompts/`). With `WF_TARGET_NOTES=1` only (off by default), guidance for the model you are about to paste into, which names that model. A downscaled screenshot when **Use a screenshot in Prompt** is on (the default) and Hammerspoon has Screen Recording permission. | your provider |
+| **Prompt** (hold right ⌘) | Your words. Senti's own instructions (from `prompts/`). With `WF_TARGET_NOTES=1` only (off by default), guidance for the model you are about to paste into, which names that model. A downscaled screenshot when **Use Screenshots in Prompt** is on (the default) and Hammerspoon has Screen Recording permission. | your provider |
 | **Prompt, heavy turn** | Everything above, plus fenced blocks of context: the project and task from the window title, this window's recent Senti turns, and your notes digests if notes are on. See the next section. | your provider |
 | **Prompt, heavy turn, Notion on** | A read of the Notion page you mapped to this project. The request carries the page id and your Notion token, nothing from your speech, screen or window title. | `api.notion.com` |
 | **Command** (hold Fn) | With text selected: your words and that text, no screenshot. With nothing selected it works as Prompt mode and sends what Prompt mode sends. | your provider |
@@ -98,12 +98,12 @@ Some of this is sent, as the tables above say. The rest never leaves the Mac.
   the field's text, and never anything from a password field. Nothing from this check is sent or saved.
 - `snippets.txt` (phrases you say and the text Senti types for them) is read on your Mac and never sent.
   The log records the length of an expansion, not its text.
-- With "Mute other audio while recording" on, Senti mutes and unmutes your sound output. It reads whether
+- With "Mute Sound While Recording" on, Senti mutes and unmutes your sound output. It reads whether
   the output is already muted and the device's ID, and keeps that ID in `~/.cache/senti/muted-by-senti`
   until the sound is back, so a crash cannot leave you muted.
 - Whether Wispr Flow is running (8 seconds after launch and when the menu opens), to warn you that both
   tools listen on the same keys.
-- Fn takes a screenshot at key-down when "Use a screenshot in Prompt" is on, because Senti does not know
+- Fn takes a screenshot at key-down when "Use Screenshots in Prompt" is on, because Senti does not know
   yet whether text is selected. With a selection the screenshot is not sent, and it is deleted with the
   turn's other files.
 - The optional Parakeet engine runs on your Mac like the default one: the recording goes to a local
@@ -160,7 +160,7 @@ devices. That option is set and checked on this Mac; it has not been confirmed w
 
 ## See what the last request sent
 
-The menu bar has **AI → What the last AI request sent**. It shows the contents of
+The menu bar has **AI → Show Last AI Request…**. It shows the contents of
 `last-request.json`: when it ran, the mode, the provider and host, the model and effort, whether a
 screenshot went along, and each part of the request by source (speech, selection, window title,
 session, notes, model guidance when the notes are on) with its character count. It shows the note's file name and the
@@ -172,11 +172,11 @@ target model's name, never the text. Dictation never writes to it.
   `WF_BRAIN_RETRIEVE=0` keeps the main note and turns off the retrieved one.
 - **Notion:** leave `WF_BRAIN_NOTION` unset, or set it to 0. Remove the token with
   `bash ~/.config/senti/senti-key.sh clear notion`.
-- **Screenshots in Prompt:** turn off **AI → Use a screenshot in Prompt** in the menu bar. Context
+- **Screenshots in Prompt:** turn off **AI → Use Screenshots in Prompt** in the menu bar. Context
   mode still takes one, since that is its job; don't use ⌃⌥V if you want none.
 - **History and window title in Prompt:** don't open a turn with "think hard" or "today let's work
   on".
-- **All AI modes:** remove your key in **AI provider and key…**, or run
+- **All AI modes:** remove your key in **AI → Provider and Key…**, or run
   `bash ~/.config/senti/senti-key.sh clear <provider>`. Dictation keeps working without a key.
 
 ## The website

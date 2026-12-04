@@ -305,7 +305,7 @@ senti_shot_sig() { /usr/bin/stat -f '%i %z %Fm' "$1" 2>/dev/null && printf ' %s'
 senti_shot_prefetch() {
   local run="${WF_RUN:-$HOME/.cache/senti}" shot a b i tmp line
   shot="$run/screen.png"
-  # "Use a screenshot in Prompt" off (ui.pref prompt_screen=0): no capture is coming.
+  # "Use Screenshots in Prompt" off (ui.pref prompt_screen=0): no capture is coming.
   if [ -f "$HOME/.config/senti/ui.pref" ]; then
     while IFS= read -r line || [ -n "$line" ]; do
       [ "$line" = "prompt_screen=0" ] && return 0
