@@ -20,6 +20,19 @@ All notable changes to Senti. Dates are in US Eastern time.
 - A quick tap of a hotkey no longer types "Thank you.": whisper writes that phrase (and a few others) over
   near-silent audio, and a transcript that is only such a phrase from a quiet clip is now dropped. A spoken
   "Thank you." is still typed. Whisper can still add one at the end of a long dictation (2 of 314 real clips).
+- Command mode no longer deletes `<<<` and `>>>` from the selected text, so code such as a CUDA launch, a
+  Python doctest, a here-string or a merge conflict marker comes back intact.
+- Command mode keeps the selected text's first-line indentation and its trailing newline, so a transformed
+  block of indented code no longer loses its indent or runs into the next line (into a terminal, the trailing
+  newline is left out, because it would run the line).
+- The notes bridge now reads notes saved with Windows (CRLF) line endings correctly: before, such a note's
+  frontmatter and opening lines could be sent instead of its Senti section.
+- An empty Senti section in a note now sends nothing from that note, instead of its first lines, and a
+  `## senti` heading in lower case counts as the Senti section.
+- Dictation no longer turns a hesitation such as "I think, um... we should" into "I think. we should"; the
+  pause is dropped and the sentence stays whole.
+- Dictation no longer capitalises the first letter of every result, so "iPhone", "macOS" and "eBay" stay as
+  said; a first word is capitalised only when a leading "um" or "so," was dropped before it.
 
 ## [1.4.0] 2026-12-01
 

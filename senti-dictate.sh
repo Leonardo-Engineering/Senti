@@ -410,17 +410,31 @@ clean_text() {
     if ($ENV{FILLERS} eq "1" || $ENV{FILLERS} eq "2") {
       my $en = $ENV{FILLERS} eq "1";
       my @w = split / /, $t; my $n = scalar @w; my $out = "";
+      my $isf = sub { my $b = lc shift; $b =~ s/[.,!?;:]+$//; $en ? $b =~ /^(um+|uh+|uhm+|erm+|hmm+)$/ : $b =~ /^(uh+|uhm+|erm+|hmm+)$/ };
       for my $i (0 .. $#w) {
         my $tok = $w[$i]; my $base = lc $tok; my $p = "";
         $p = $1 if $base =~ /([.,!?;:]+)$/; $base =~ s/[.,!?;:]+$//;
-        if ($en ? $base =~ /^(um+|uh+|uhm+|erm+|hmm+)$/ : $base =~ /^(uh+|uhm+|erm+|hmm+)$/) {
-          if ($p =~ /^[,;:]*([.?!])[.?!]*$/ && $out ne "" && $out !~ /[.!?]$/) { my $e = $1; $out =~ s/[,;:]+$//; $out .= $e; }
+        if ($isf->($tok)) {
+          # An ellipsis on a filler ("um...") is a pause and goes with it. A single closing mark
+          # goes back to the previous word only when the filler ends the text or the next kept
+          # word starts a sentence (upper case): "I think, um... we ship" keeps its comma.
+          # An ellipsis is a pause, even before a name ("on, um... Vercel today"); only at the very end
+          # does it end the sentence ("We should, uh..." -> "We should.").
+          my $ell = ($p =~ /\.\./) ? 1 : 0;
+          my $e = $ell ? "." : ($p =~ /^[,;:]*([.?!])[.?!]*$/) ? $1 : undef;
+          if (defined $e && $out ne "" && $out !~ /[.!?]$/) {
+            my $j = $i + 1; $j++ while $j <= $#w && $isf->($w[$j]);
+            if ($j > $#w || (!$ell && $w[$j] =~ /^[A-Z]/)) { $out =~ s/[,;:]+$//; $out .= $e; }
+          }
           next;
         }
         next if $en && $i == 0 && $n > 2 && $p eq "," && $base =~ /^(so|okay|ok|well|like)$/;
         $out = $out eq "" ? $tok : "$out $tok";
       }
-      $out = uc(substr($out, 0, 1)) . substr($out, 1) if length $out;
+      # Capitalise the first letter (whisper starts some results lower case: 14 of 308 of the owner\x27s
+      # real transcripts, 4 Dec 2026), except a first word with a capital inside it: "iPhone", "macOS"
+      # and "eBay" stay as said.
+      $out = uc(substr($out, 0, 1)) . substr($out, 1) if length $out && $out !~ /^[a-z\x80-\xFF]*[a-z][A-Z]/;
       $t = $out;
     }
     my @rules;
