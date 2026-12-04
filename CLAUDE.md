@@ -24,7 +24,8 @@ screenshot — to cheap cloud APIs.
   the real `senti-dictate.sh stop` path (4 runs each): 3.7 s clip 500 ms whisper / 395 ms Parakeet,
   12.8 s 575 / 495, 20.8 s 1,085 / 615. The gain is mostly past the 14 s `audio_ctx` gate. `whisper-server` still has no Parakeet mode. So
   Parakeet is a third Speed choice (`model.pref` = `parakeet` → `WF_ENGINE`), used only when the
-  model file and binary exist and the language is one of its 25; no vocabulary hint, no
+  model file and binary exist and the language is one of its 25 or `auto` (config.sh lets
+  auto-detect through); no vocabulary hint, no
   `audio_ctx`; any failure or empty result falls back to the whisper request in the same turn.
   NOT measured: real voices, accents, noisy rooms, project names (where the hint matters).
   Decided 15 Nov 2026 after a test on real speech (LibriSpeech, 120 utterances clean, noisy and quiet, 8 long

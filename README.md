@@ -42,13 +42,15 @@ You need:
 - [Homebrew](https://brew.sh);
 - [Hammerspoon](https://www.hammerspoon.org), which Senti runs inside. `install.sh` offers to
   install it with Homebrew if it is missing;
-- the Xcode Command Line Tools (`xcode-select --install`). They are needed once, to build the helper
-  that shows the Microphone permission prompt; `install.sh` builds it only when they are present;
+- the Xcode Command Line Tools (`xcode-select --install`). Prompt, Command, Context, the key check and
+  the notes features run `/usr/bin/python3`, which comes with them, and `install.sh` uses them to build the
+  helper that shows the Microphone permission prompt (only when they are present). Dictation works without
+  them;
 - about 0.6 GB of disk for the default speech model (574 MB), plus about 80 MB for the Homebrew
   packages themselves, not counting libraries they pull in (measured 13 November 2026).
 
-The installer does not check the macOS version. Senti was tested on macOS 27.0.1, where the offline
-self-test of this version passed on 17 November 2026.
+The installer does not check the macOS version. Senti was tested on macOS 27.2.1, where the offline
+self-test passed on 4 December 2026 (1.4.0 and the changes listed under Unreleased in CHANGELOG.md).
 
 ```bash
 git clone https://github.com/Leonardo-Engineering/Senti.git ~/code/senti
@@ -87,8 +89,8 @@ Put your own settings in `~/.config/senti/config.local.sh`: `install.sh` never o
 `config.sh` into `config.local.sh` for you, and lists any line it was unsure about there as a comment.
 Your `replacements.txt`, `snippets.txt`, `brain-map.txt` and eval cases are kept.
 
-The [Releases page](https://github.com/Leonardo-Engineering/Senti/releases/latest) has the same
-source. Releases from 1.1.0 on attach a source tarball (`senti-<version>.tar.gz`) and a `SHA256SUMS` file. Check
+Each release on the [Releases page](https://github.com/Leonardo-Engineering/Senti/releases/latest) is a
+snapshot of main, and main can be ahead of the latest release (see CHANGELOG.md, Unreleased). Releases from 1.1.0 on attach a source tarball (`senti-<version>.tar.gz`) and a `SHA256SUMS` file. Check
 your download in the folder you saved both files to:
 
 ```bash
@@ -191,8 +193,8 @@ have typed if you had taken the time.
   nothing lost on the long dictations read by hand. They are off for privacy and size: Senti no longer
   reads Claude Code's session file or Codex's config, and its instructions are 0.8 to 3.4 KB shorter.
   The other numbers on this page were measured with the notes on. The notes (`prompts/models/*.md`, a
-  section per model, 20 in all, written from each lab's own pages) stay in the repo, and a weekly check
-  keeps them current (see CONTRIBUTING.md). `WF_TARGET_NOTES=1` in `config.local.sh` adds them back;
+  section per model, 20 in all, written from each lab's own pages) stay in the repo; a weekly check
+  against OpenRouter's public model list opens an issue when they fall behind (see CONTRIBUTING.md). `WF_TARGET_NOTES=1` in `config.local.sh` adds them back;
   Senti then picks them from the app in front, its window title, Claude Code's session file and
   Codex's config, all locally.
 - **It can see your screen.** With **Use a screenshot in Prompt** on (the default), Prompt mode also
@@ -201,9 +203,10 @@ have typed if you had taken the time.
   With 1 unrelated screenshot in the tests, nothing from it got into a prompt. Turn it off in the menu
   bar for text only.
 - **It remembers each window, when you ask it to.** A session is a window, so 4 Claude Code terminals
-  are 4 separate contexts. Open a turn with **"think hard"** or **"today let's work on"** and Senti
-  adds the window title's project and task and your recent turns in that window, to settle what
-  "this" means and how a misheard name is spelled. Every other turn stays lean and sends none of that.
+  are 4 separate contexts. Senti keeps the first 200 bytes of each Prompt, Command and Context turn, per
+  window, on your Mac for 24 hours (dictation is never kept). Open a turn with **"think hard"** or
+  **"today let's work on"** and Senti adds the window title's project and task and those recent turns,
+  to settle what "this" means and how a misheard name is spelled. Every other turn sends none of that.
 - **It can use your notes, if you turn that on.** If you keep an Obsidian vault or Notion pages, a
   heavy turn can add a short digest of your notes for the project you are in. See
   [Second brain](#second-brain).
@@ -363,20 +366,21 @@ disappears. Things worth knowing:
   when that is the case.
 - **Toggles.** `⌃⌥D`, `⌃⌥P` and `⌃⌥C` start a recording, and the same shortcut stops it.
 - **Limits.** A recording stops itself after 150 seconds and puts the text on the clipboard without
-  pasting. An AI request that has not answered after 75 seconds is abandoned and your words are handed
-  back.
+  pasting. An AI request that has not answered after 75 seconds is abandoned and your words go on the
+  clipboard (in Command mode, your own clipboard is put back instead).
 - **How it types.** Senti pastes through the clipboard and then puts your clipboard back. If Option,
   Control, Fn or Shift are still held it waits for them; if they stay held the text goes to the clipboard.
-- **Cleanup.** Dictation drops filler words (um, uh, erm, hmm) and one opening "So," "Okay," "Well," or
-  "Like,". `WF_REMOVE_FILLERS=0` in `config.local.sh` turns that off. Start and stop sounds:
+- **Cleanup.** In English, dictation drops filler words (um, uh, erm, hmm) and one opening "So,"
+  "Okay," "Well," or "Like," when the dictation is longer than 2 words. In other languages it drops only
+  uh, erm and hmm ("um" is a word in German and Portuguese). `WF_REMOVE_FILLERS=0` in `config.local.sh` turns that off. Start and stop sounds:
   `WF_SOUNDS=0` silences them.
 - **Switching windows.** If you move to another window or tab before the text arrives, Senti does not
   type it there: it puts it on the clipboard and says so. An unread count or a spinner in the title is
   not a switch.
 - **While Senti is busy.** A hold key pressed while Senti is still writing the last result does not
   start a new recording: after 0.4 seconds it says so, and the earlier result is typed when you let go.
-  Speed, Language and Restart engine in the menu wait until Senti is idle, because changing them
-  mid-turn would lose the words in flight.
+  Speed, Language and Restart engine in the menu are refused while Senti is busy (a notice says so),
+  because changing them mid-turn would lose the words in flight: choose them again when it finishes.
 - **Another dictation tool on the same keys.** Senti checks whether Wispr Flow is running and warns you,
   because Wispr Flow's default dictation key is also Fn (on the Mac tested, its prompt shortcut also
   answered right ⌘).
@@ -411,12 +415,16 @@ The speech model stays loaded so dictation starts fast. On the same Mac the spee
 
 | Provider | Default model |
 |---|---|
-| OpenAI | `gpt-6-luna` (the default provider) |
+| OpenAI | `gpt-6-luna` |
 | Anthropic | `claude-haiku-5-5` |
 | OpenRouter | `openai/gpt-6-luna` |
 
-The model list and the prompting knowledge behind Prompt mode are checked every week against what the
-labs have released (`tools/models-watch.py`; see CONTRIBUTING.md, "Keeping the model knowledge current").
+Senti uses the provider you pick in the menu. With none picked, it uses the first provider that has a
+key: OpenAI, then Anthropic, then OpenRouter.
+
+Every week, `tools/models-watch.py` compares the model list and the prompting notes behind Prompt mode with
+OpenRouter's public model list and opens an issue when they fall behind; a person updates them (see
+CONTRIBUTING.md, "Keeping the model knowledge current").
 
 Add a key for any of them in the menu bar ("AI provider and key...") or with
 `bash ~/.config/senti/senti-key.sh set <provider>`, then pick a model in the same menu.
@@ -544,8 +552,10 @@ be sent, without sending anything to your AI provider: `bash ~/.config/senti/sen
 ## Privacy and security
 
 - Dictation is fully local. The audio goes to a whisper.cpp server bound to `127.0.0.1`.
-- Prompt, Command and Context send text, and a downscaled screenshot where described above, only to
-  the provider you chose, and only when you press their key. Nothing is uploaded in the background.
+- Prompt, Command and Context send text, and a downscaled screenshot where described above (the full
+  screenshot if shrinking it fails), only to the provider you chose, and only when you press their key.
+  With Notion on, a heavy Prompt turn also reads your mapped page from api.notion.com; that request
+  carries the page id and your token, nothing you said. Nothing is uploaded in the background.
 - Menu bar → **AI → What the last AI request sent** shows what the last request carried, as names and
   character counts.
 - Your speech, the system prompt and your keys never go on a command line, where any process could
@@ -629,11 +639,13 @@ holds the defaults and their explanations, and every update replaces it. Common 
 `WF_BRAIN_RETRIEVE`, `WF_BRAIN_NOTION`), the recording tail (`WF_TAIL_MS`), the silence threshold
 (`WF_SILENCE_THOLD`, default 0.005) and the operating layer (`WF_OPERATING_LAYER=0` turns it off). The
 language is set in the menu bar; a `WF_LANG` line overrides the menu. Edit
-`replacements.txt` for vocabulary fixes (for example "cloud md" to `CLAUDE.md`) (each line is what Senti hears, a `|`, and what to type; case does not matter and a rule fires only on a whole word). Senti also ships a
+`replacements.txt` for vocabulary fixes (for example "cloud md" to `CLAUDE.md`) (each line is what Senti hears, a `|`, and what to type; case does not matter and a rule fires only on a whole word; a line `|Name`, with nothing before the bar, only asks the speech model to listen for Name and replaces nothing; the speech model hears only the first 12 names in the file, and Parakeet none). Senti also ships a
 built-in vocabulary, `vocabulary.txt`, in the same format: forms the speech model was seen writing for product
 and developer names ("Versal" to Vercel, "revenue cat" to RevenueCat, "cube control" to kubectl). It is updated
 on every install, applied to English dictation only, never inside a file name, path or package name, and it
-changes no common word: "cloud" is never changed to Claude. Your own rules run after it and win. To keep one form as heard, put it in `replacements.txt` unchanged (`versal|versal`);
+changes no common word: "cloud" is never changed to Claude. The starter `replacements.txt` (installed only
+when you have none) does fix "cloud code" to Claude Code, "cloud md" to `CLAUDE.md` and "centi" to Senti, in
+every language; delete those lines if you do not want them. Your own rules run after it and win. To keep one form as heard, put it in `replacements.txt` unchanged (`versal|versal`);
 `WF_VOCAB=0` turns the built-in vocabulary off. Edit
 `eval/cases.txt` for the older eval's cases (Prompt mode is measured with `eval/cases2.jsonl` in the
 repo; see CONTRIBUTING.md).
