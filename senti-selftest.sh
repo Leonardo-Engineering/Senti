@@ -1477,19 +1477,25 @@ case "$XREC" in *alpha-turn-7Q*) bad "session recall returned another project's 
 rm -f "$HOME/.cache/senti/sessions/900007.tsv" 2>/dev/null
 # An empty tagged answer ("delete this") must never be pasted as the literal tags.
 EA="$(mktemp -d)"; mkdir -p "$EA/.config" "$EA/.cache/senti" "$EA/Library/Logs"; /bin/cp -R "$CFG" "$EA/.config/senti"
-printf '#!/bin/bash\nprintf "%%s" "$FAKE_OUT"\n' > "$EA/.config/senti/senti-ai.sh"; printf 'some selected text' > "$EA/sel.txt"
-EC1="$(HOME="$EA" FAKE_OUT='<r></r>' SENTI_IN="delete this" bash "$EA/.config/senti/senti-command.sh" "$EA/sel.txt" 2>/dev/null)"; EC1R=$?
-EC2="$(HOME="$EA" FAKE_OUT='<r>short text</r>' SENTI_IN="shorten" bash "$EA/.config/senti/senti-command.sh" "$EA/sel.txt" 2>/dev/null)"
-EC3="$(HOME="$EA" FAKE_OUT='plain answer' SENTI_IN="shorten" bash "$EA/.config/senti/senti-command.sh" "$EA/sel.txt" 2>/dev/null)"
+# The stand-in model records what it was sent (SENTI_IN, SENTI_SYS) so a check can read the request.
+printf '#!/bin/bash\nprintf "%%s" "${SENTI_IN:-}" > "$HOME/last-in.txt"; printf "%%s" "${SENTI_SYS:-}" > "$HOME/last-sys.txt"\nprintf "%%s" "$FAKE_OUT"\n' > "$EA/.config/senti/senti-ai.sh"; printf 'some selected text' > "$EA/sel.txt"
+EC1="$(HOME="$EA" FAKE_OUT='<r></r>' SENTI_IN="delete this" bash "$EA/.config/senti/senti-command.sh" "" "$EA/sel.txt" 2>/dev/null)"; EC1R=$?
+EC2="$(HOME="$EA" FAKE_OUT='<r>short text</r>' SENTI_IN="shorten" bash "$EA/.config/senti/senti-command.sh" "" "$EA/sel.txt" 2>/dev/null)"
+EC3="$(HOME="$EA" FAKE_OUT='plain answer' SENTI_IN="shorten" bash "$EA/.config/senti/senti-command.sh" "" "$EA/sel.txt" 2>/dev/null)"
+# $1 is the spoken command, $2 the selection file: these checks must reach the selection branch.
+case "$(cat "$EA/last-in.txt" 2>/dev/null)" in
+  *"<<<SELECTED_TEXT "*"some selected text"*"<<<END_SELECTED_TEXT "*) ok "the Command-mode checks pass the selection file as \$2, so they test the selection branch" ;;
+  *) bad "the Command-mode checks never sent the selection (selection file in the wrong argument?)" ;;
+esac
 EP1="$(HOME="$EA" FAKE_OUT='<r></r>' SENTI_IN="my idea words" bash "$EA/.config/senti/senti-prompt.sh" 2>/dev/null)"
-EC4="$(HOME="$EA" FAKE_OUT='<r>an answer whose closing tag was cut' SENTI_IN="shorten" bash "$EA/.config/senti/senti-command.sh" "$EA/sel.txt" 2>/dev/null)"
+EC4="$(HOME="$EA" FAKE_OUT='<r>an answer whose closing tag was cut' SENTI_IN="shorten" bash "$EA/.config/senti/senti-command.sh" "" "$EA/sel.txt" 2>/dev/null)"
 EP2="$(HOME="$EA" FAKE_OUT='<r>an answer whose closing tag was cut' SENTI_IN="my idea words" bash "$EA/.config/senti/senti-prompt.sh" 2>/dev/null)"
-EC6="$(HOME="$EA" FAKE_OUT=' <r>cut answer after a space' SENTI_IN="shorten" bash "$EA/.config/senti/senti-command.sh" "$EA/sel.txt" 2>/dev/null)"
+EC6="$(HOME="$EA" FAKE_OUT=' <r>cut answer after a space' SENTI_IN="shorten" bash "$EA/.config/senti/senti-command.sh" "" "$EA/sel.txt" 2>/dev/null)"
 [ "$EC6" = "cut answer after a space" ] && ok "a cut-off answer that starts with a space loses the tag, not the text" || bad "space before a cut tag gave '$EC6'"
-EC7="$(HOME="$EA" FAKE_OUT='Sure, here it is: <r>the rewritten paragraph that lost its closing tag' SENTI_IN="shorten" bash "$EA/.config/senti/senti-command.sh" "$EA/sel.txt" 2>/dev/null)"
+EC7="$(HOME="$EA" FAKE_OUT='Sure, here it is: <r>the rewritten paragraph that lost its closing tag' SENTI_IN="shorten" bash "$EA/.config/senti/senti-command.sh" "" "$EA/sel.txt" 2>/dev/null)"
 EP7="$(HOME="$EA" FAKE_OUT='Sure, here it is: <r>the rewritten paragraph that lost its closing tag' SENTI_IN="my idea words" bash "$EA/.config/senti/senti-prompt.sh" 2>/dev/null)"
 [ "$EC7" = "the rewritten paragraph that lost its closing tag" ] && [ "$EP7" = "$EC7" ] && ok "a short preamble before a cut-off tag is dropped with the tag" || bad "preamble before a cut tag: command '$EC7', prompt '$EP7'"
-EC5="$(HOME="$EA" FAKE_OUT='Use <r> for ruby text.' SENTI_IN="shorten" bash "$EA/.config/senti/senti-command.sh" "$EA/sel.txt" 2>/dev/null)"
+EC5="$(HOME="$EA" FAKE_OUT='Use <r> for ruby text.' SENTI_IN="shorten" bash "$EA/.config/senti/senti-command.sh" "" "$EA/sel.txt" 2>/dev/null)"
 [ "$EC5" = "Use <r> for ruby text." ] && ok "an untagged answer that only mentions the tag is kept whole" || bad "an answer mentioning the tag gave '$EC5'"
 [ "$EC4" = "an answer whose closing tag was cut" ] && [ "$EP2" = "$EC4" ] && ok "an answer whose closing tag was cut off is kept, not dropped" || bad "unclosed tag: command '$EC4', prompt '$EP2'"
 # The language: only codes whisper knows reach the server ("eng" and "zz" made it exit at start).
