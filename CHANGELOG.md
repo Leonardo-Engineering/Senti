@@ -25,6 +25,13 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 - The vocabulary hint Senti gives the speech model is cut at a whole name, never mid-word, and a long git
   branch takes at most 40 of its 220 characters.
+- The menu-bar menu is shorter: one status line, **Paste Last Result**, three groups (**Dictation**, **AI**,
+  **Keyboard Shortcuts**), **Voice Check…**, **Troubleshooting** and **Quit Senti**, in place of 27 items.
+  A stopped engine, hotkeys that are off, another dictation tool on the same keys or secure input show up at
+  the top only when they are true; lines that only said all was well are gone. Items use title case and
+  native checkmarks, technical detail moved into tooltips, and every action is still there (permissions,
+  hotkeys, the engine restart and the log are under Troubleshooting). Notices that name a menu item use the
+  new names.
 
 ## [1.4.1] 2026-12-04
 

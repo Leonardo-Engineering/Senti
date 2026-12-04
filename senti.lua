@@ -13,7 +13,7 @@
 -- Microphone and Screen Recording, any same-uid process could `hs -c '<lua>'` to
 -- borrow those TCC grants prompt-free (keylog, screen/mic capture, read the API key).
 -- It is therefore OFF by default. Diagnostics run through the log instead
--- (menu bar → "Write diagnostics to log", and a line at startup) — no open port needed.
+-- (menu bar → Troubleshooting → "Write Diagnostics to Log", and a line at startup) — no open port needed.
 -- Opt back in for live `hs -c` debugging with:  touch ~/.cache/senti/allow-ipc
 if io.open(os.getenv("HOME") .. "/.cache/senti/allow-ipc") then
   require("hs.ipc")   -- developer opt-in: restores the `hs` command-line bridge
@@ -283,8 +283,8 @@ end
 -- Each template is kept as one literal string (lead plan section 4 item 6, keychain
 -- contract): <P> is the provider label, <id> the model id.
 wf.NOTICE = {
-  [10] = "Add a <P> key to use this mode. AI provider and key is in the menu bar. What you said is on the clipboard.",
-  [11] = "<P> did not accept the key. Check it in AI provider and key.",
+  [10] = "Add a <P> key to use this mode: Senti menu ▸ AI ▸ Provider and Key. What you said is on the clipboard.",
+  [11] = "<P> did not accept the key. Check it in Senti menu ▸ AI ▸ Provider and Key.",
   [12] = "<P> says the account is out of quota or credit.",
   [13] = "<P> does not offer the model <id>. Pick another in the menu bar.",
   [14] = "The model declined this request. What you said is on the clipboard.",
@@ -294,7 +294,7 @@ wf.NOTICE = {
   [18] = "<P> rejected the request.",
   [19] = "The macOS Keychain is locked or unavailable; Senti will use the key file instead",
 }
-wf.NOTICE_OTHER = "The request failed. Check your network and your key in AI provider and key."
+wf.NOTICE_OTHER = "The request failed. Check your network, and your key in Senti menu ▸ AI ▸ Provider and Key."
 local CLIP_LINE = "What you said is on the clipboard."
 local SEL_LINE = "Your selection is unchanged."
 
@@ -1070,7 +1070,7 @@ wf.escTap = hs.eventtap.new({ ET.keyDown, ET.leftMouseDown, ET.rightMouseDown, E
   return acted == true   -- swallow only the Esc that cancelled
 end)
 
--- Opt-in (menu: "Mute other audio while recording"): music or a call in the speakers ends up
+-- Opt-in (menu: Dictation ▸ "Mute Sound While Recording"): music or a call in the speakers ends up
 -- in the microphone. Mute the output a moment after the start cue, and ALWAYS put it back: on
 -- every state other than recording, and at launch if a marker says a mute was left behind.
 -- Only a device Senti itself muted is unmuted; one the user had muted stays muted.
@@ -2509,7 +2509,7 @@ function wf.useModel(provider, model)
     wf.log("picker: now " .. provider .. " " .. text .. (vision and (" / " .. vision) or ""))
     wf.refreshKeys(function()
       local k = wf.keys and wf.keys.keys[provider]
-      local tail = (k and k.present) and "" or ("\nAdd a key for " .. info.label .. " in AI provider and key.")
+      local tail = (k and k.present) and "" or ("\nAdd a key for " .. info.label .. " in Senti menu ▸ AI ▸ Provider and Key.")
       wf.notify("Senti writes with " .. text .. " on " .. info.label .. " now." .. tail, nil, wf.TONE.ok)
     end)
   end)
@@ -2587,7 +2587,7 @@ function wf.handleTranscript(raw, turn, clipOnly)
     -- and 78s of speech to this with zero feedback. Name the cause and open the fix.
     wf.setState("idle"); wf.sweepCache()
     pcall(function() hs.sound.getByName("Basso"):play() end)
-    wf.notify("Your microphone captured no audio.\nCheck it isn't muted, or re-grant Microphone:\nmenu bar → Grant / test microphone", 5, wf.TONE.warn)
+    wf.notify("Your microphone captured no audio.\nCheck it isn't muted, or re-grant Microphone:\nSenti menu ▸ Troubleshooting ▸ Test Microphone", 5, wf.TONE.warn)
     -- Force a fresh permission probe on the next capture — only if there is a helper to
     -- probe with; without it a probe never answers and hold-to-talk would go dead.
     if hs.fs.attributes(wf.AUTH) then wf.micOK = false end
@@ -2595,7 +2595,7 @@ function wf.handleTranscript(raw, turn, clipOnly)
   end
   if raw == "__WF_SERVER_DOWN__" then
     wf.setState("idle"); wf.sweepCache()
-    wf.notify("Whisper engine is not running.\nMenu bar → Restart engine", 4, wf.TONE.warn)
+    wf.notify("Whisper engine is not running.\nSenti menu ▸ Restart Speech Engine", 4, wf.TONE.warn)
     return
   end
   if raw == "__WF_TAP__" then   -- a brushed key, not a dictation: nothing to report
@@ -2607,7 +2607,7 @@ function wf.handleTranscript(raw, turn, clipOnly)
     -- a permission that was fine.
     wf.setState("idle"); wf.sweepCache()
     pcall(function() hs.sound.getByName("Basso"):play() end)
-    wf.notify("Transcription failed. The whisper engine errored or timed out.\nTry again, or menu bar → Restart engine", 5, wf.TONE.warn)
+    wf.notify("Transcription failed. The whisper engine errored or timed out.\nTry again, or Senti menu ▸ Troubleshooting ▸ Restart Speech Engine", 5, wf.TONE.warn)
     return
   end
   if raw == "" then
@@ -2635,7 +2635,7 @@ function wf.handleTranscript(raw, turn, clipOnly)
     wf.log("transcript: empty (silence/gated) — alerting user")
     wf.setState("idle"); wf.sweepCache()
     pcall(function() hs.sound.getByName("Basso"):play() end)
-    wf.notify("Nothing was transcribed.\nThe mic may be muted or the audio was silent.\nMenu bar → Grant / test microphone", 4, wf.TONE.warn)
+    wf.notify("Nothing was transcribed.\nThe mic may be muted or the audio was silent.\nSenti menu ▸ Troubleshooting ▸ Test Microphone", 4, wf.TONE.warn)
     return
   end
 
@@ -2703,7 +2703,7 @@ function wf.runAIMode(raw, turn)
       end)
       wf.aiTask = task
     end
-    -- "Use a screenshot in Prompt" off: no capture was taken, so don't wait a second for
+    -- "Use Screenshots in Prompt" off: no capture was taken, so don't wait a second for
     -- a file that will never come.
     if not wf.shotThisTurn then wf.log("prompt: screenshot off, text path"); textPath(); return end
     wf.awaitShot(4, function(has)
@@ -2866,7 +2866,7 @@ function wf.endCapture(clipOnly)
 end
 
 -- Snapshot the screen now (for prompt + context modes), then start capturing.
--- Prompt mode skips the capture entirely when "Use a screenshot in Prompt" is off; Context
+-- Prompt mode skips the capture entirely when "Use Screenshots in Prompt" is off; Context
 -- mode always captures (the screen is what it is for). Decided once per turn, at key-down.
 -- Capture the FOCUSED WINDOW, not the whole display. With several windows on screen the
 -- model wrote about the biggest one (9 of 9 runs on 15 Nov 2026), not the one with the
@@ -2892,7 +2892,7 @@ function wf.snapAndCapture(mode)
   wf.earlyStart()
   os.remove(wf.SHOT)   -- clear any stale shot so a failed capture can't reuse an old screen
   -- Context always needs the screen. Prompt, and Command (which becomes a prompt when nothing
-  -- is selected), follow the "Use a screenshot in Prompt" switch.
+  -- is selected), follow the "Use Screenshots in Prompt" switch.
   wf.shotThisTurn = (mode == "context") or (wf.prefs and wf.prefs.prompt_screen ~= false)
   if wf.shotThisTurn then
     hs.task.new("/usr/sbin/screencapture", nil, wf.shotArgs()):start()
@@ -2931,44 +2931,59 @@ function wf.langMenu(cur)
   local m, listed = {}, false
   for _, l in ipairs(wf.LANGS) do
     if l[1] == cur then listed = true end
-    m[#m + 1] = { title = (l[1] == cur and "✓ " or "   ") .. l[2] .. (l[1] == "auto" and " (0.3 to 0.8 s slower)" or ""), fn = function() wf.setLang(l[1]) end }
+    m[#m + 1] = { title = (l[1] == "auto") and "Detect Automatically" or l[2], checked = (l[1] == cur),
+                  tooltip = (l[1] == "auto") and "0.3 to 0.8 s slower: whisper detects the language on every dictation." or nil,
+                  fn = function() wf.setLang(l[1]) end }
     if l[1] == "auto" then m[#m + 1] = { title = "-" } end
   end
-  if not listed then table.insert(m, 1, { title = "✓ " .. cur .. " (from config.local.sh)", disabled = true }) end
+  if not listed then table.insert(m, 1, { title = cur .. " (Set in config.local.sh)", checked = true, disabled = true }) end
   m[#m + 1] = { title = "-" }
-  m[#m + 1] = { title = "Other languages: WF_LANG in config.local.sh", disabled = true }
+  m[#m + 1] = { title = "Other Languages: WF_LANG in config.local.sh", disabled = true }
   return m
 end
 
 -- ── Menu bar ───────────────────────────────────────────────────────────
--- The AI submenu: what Senti writes with, what it writes for, and the picker. Built from
+-- One quiet status line, the one thing people reach for (the last result), three groups of
+-- settings, and the rest behind Troubleshooting. A line appears only when it changes what you
+-- do: a stopped engine or dead hotkeys become actions, a rival dictation tool or secure input
+-- become warnings, and nothing says "all clear" twice. Titles use title case and native
+-- checkmarks; the technical detail lives in tooltips.
+local function restartEngine()
+  if wf.engineBusy() then return end
+  hs.execute("/bin/launchctl kickstart -k gui/$(id -u)/io.senti.server")
+  wf.notify("Whisper engine restarting…")
+end
+local function rearmHotkeys() wf.armTap(); wf.notify("Hotkeys re-armed", 2, wf.TONE.ok) end
+
+-- The AI submenu: what Senti writes with, the picker, and what the last request sent. Built from
 -- the cached status and registry, so opening the menu spawns nothing for keys.
 local function aiMenu()
   local reg = wf.registry or wf.loadRegistry()
   local a = wf.active()
   local label = wf.providerLabel(a.provider)
   local items = {
-    { title = "Senti writes with: " .. (a.text_model or "no model set") .. " on " .. label
-              .. (a.pinned and ((a.source == "env") and " (pinned in the environment)" or " (pinned in config.local.sh)") or ""),
-      disabled = true },
-    { title = "Written for: " .. (wf.writtenFor() or "any app (no model-specific notes in the last prompt)"), disabled = true },
-    { title = "-" },
+    { title = (a.text_model or "No model set") .. " on " .. label .. (a.pinned and " (Pinned)" or ""), disabled = true,
+      tooltip = a.pinned and ((a.source == "env") and "Pinned in the environment." or "Pinned in config.local.sh.") or nil },
   }
+  local wfor = wf.writtenFor()
+  if wfor then items[#items + 1] = { title = "Written for " .. wfor, disabled = true } end
+  items[#items + 1] = { title = "-" }
+  items[#items + 1] = { title = "Provider and Key…", fn = function() wf.openPanel() end }
   local provs = {}
   for _, p in ipairs(wf.PROVIDERS) do
     local info = reg.providers[p]
     local k = wf.keys and wf.keys.keys[p]
     local have = k and k.present
     provs[#provs + 1] = {
-      title = info.label .. (info.available and "" or " (New)") .. ":  "
-              .. (have and ("key ending …" .. (k.last4 or "")) or (wf.keys and "needs a key" or "key status unknown")),
+      title = info.label .. (info.available and "" or " (New)") .. "  "
+              .. (have and ("(Key …" .. (k.last4 or "") .. ")") or (wf.keys and "(Needs a Key)" or "(Key Status Unknown)")),
       checked = (a.provider == p), disabled = a.pinned,
       fn = function() if have then wf.useModel(p, nil) else wf.openPanel(p) end end }
   end
   items[#items + 1] = { title = "Provider", menu = provs }
   local models = {}
   if a.pinned then
-    models[1] = { title = (a.source == "env") and "Pinned in the environment" or "Pinned in config.local.sh", disabled = true }
+    models[1] = { title = (a.source == "env") and "Pinned in the Environment" or "Pinned in config.local.sh", disabled = true }
     models[2] = { title = "-" }
   end
   for _, m in ipairs(wf.modelsFor(reg, a.provider)) do
@@ -2977,12 +2992,12 @@ local function aiMenu()
       tooltip = m.role .. ". " .. (wf.costEstimate(m) or ""),
       fn = function() wf.useModel(a.provider, m.id) end }
   end
-  if #wf.modelsFor(reg, a.provider) == 0 then models[#models + 1] = { title = "No model list installed", disabled = true } end
+  if #wf.modelsFor(reg, a.provider) == 0 then models[#models + 1] = { title = "No Model List Installed", disabled = true } end
   items[#items + 1] = { title = "Model", menu = models }
   local have = wf.keys and wf.keys.keys[a.provider] and wf.keys.keys[a.provider].present
-  items[#items + 1] = { title = "Test key", disabled = not have, fn = function() wf.testKey(a.provider, true) end }
+  items[#items + 1] = { title = "Test Key", disabled = not have, fn = function() wf.testKey(a.provider, true) end }
   items[#items + 1] = { title = "-" }
-  items[#items + 1] = { title = "Use a screenshot in Prompt", checked = (wf.prefs.prompt_screen ~= false),
+  items[#items + 1] = { title = "Use Screenshots in Prompt", checked = (wf.prefs.prompt_screen ~= false),
     tooltip = "On: right Command also sends a downscaled screenshot so the prompt fits what is on screen. Off: text only.",
     fn = function()
       wf.prefs.prompt_screen = not (wf.prefs.prompt_screen ~= false); wf.savePrefs()
@@ -2990,67 +3005,70 @@ local function aiMenu()
       wf.notify(wf.prefs.prompt_screen and "Prompt mode will read a screenshot again."
                 or "Prompt mode will not take a screenshot. Context mode still does.", nil, wf.TONE.ok)
     end }
-  items[#items + 1] = { title = "What the last AI request sent", fn = function() wf.openLastRequest() end }
+  items[#items + 1] = { title = "Show Last AI Request…", fn = function() wf.openLastRequest() end }
   items[#items + 1] = { title = "-" }
-  items[#items + 1] = { title = "Add a key in a plain dialog…", fn = function() wf.promptKeyDialog() end }
+  items[#items + 1] = { title = "Enter Key in a Plain Dialog…", fn = function() wf.promptKeyDialog() end }
   return items
 end
 
-wf.bar = hs.menubar.new()
-local function menu()
-  -- Re-read the key status in the background each time the menu opens, so a key set or
-  -- cleared from Terminal shows up by the next open (this one is built from the cache).
-  wf.refreshKeys()
-  local serverUp = hs.execute(wf.BASH .. " '" .. wf.DICTATE .. "' server"):gsub("%s+","") == "up"
-  local tapOn = wf.flagWatcher and wf.flagWatcher:isEnabled()
-  local curModel = hs.execute(wf.BASH .. " '" .. wf.MODELSH .. "' current"):gsub("%s+","")
-  local curLang = hs.execute(wf.BASH .. " '" .. wf.MODELSH .. "' lang current"):gsub("%s+","")
-  if curLang == "" then curLang = "en" end
-  return {
-    { title = "Senti: local dictation", disabled = true },
-    { title = serverUp and "● engine: running" or "○ engine: STOPPED", disabled = true },
-    { title = tapOn and "● hold-to-talk: armed" or "○ hold-to-talk: OFF", disabled = true },
+-- Dictation: the speech model, the language, and the two dictation settings.
+local function dictationMenu(curModel, curLang)
+  local en = (curLang == "en")
+  local items = {
+    { title = "Accurate", checked = (curModel == "accurate"), tooltip = "Whisper large-v3-turbo. The default.", fn = function()
+        if wf.engineBusy() then return end
+        wf.notify("Switching to Accurate model…")
+        hs.task.new(wf.BASH, function() wf.notify("Accurate mode on", 2) end, {wf.MODELSH, "accurate"}):start()
+      end },
+    { title = "Fast (English Only)", checked = (curModel == "fast"),
+      tooltip = en and "Whisper base.en: quicker, English only." or ("Whisper base.en is English only, so " .. wf.langName(curLang) .. " uses Accurate."),
+      fn = function()
+        if wf.engineBusy() then return end
+        wf.notify("Switching to Fast model…")
+        hs.task.new(wf.BASH, function() wf.notify("Fast mode on", 2) end, {wf.MODELSH, "fast"}):start()
+      end },
+    (function()
+      local has = hs.execute(wf.BASH .. " '" .. wf.MODELSH .. "' has-parakeet"):gsub("%s+", "") == "yes"
+      if not has then return { title = "Parakeet (Not Installed)", disabled = true, tooltip = "An optional download: see the README." } end
+      return { title = "Parakeet", checked = (curModel == "parakeet"), tooltip = "About 0.4 s, 25 languages, no vocabulary hint. Whisper stays loaded as the fallback.", fn = function()
+        if wf.engineBusy() then return end
+        wf.notify("Switching to Parakeet…")
+        hs.task.new(wf.BASH, function(rc) wf.notify(rc == 0 and "Parakeet on. Whisper stays loaded as the fallback." or "Parakeet is not available.", 4) end, {wf.MODELSH, "parakeet"}):start()
+      end }
+    end)(),
     { title = "-" },
-    { title = "Hold right ⌥ = dictate · right ⌘ = prompt · Fn(🌐) = command", disabled = true },
-    { title = "Toggles: ⌃⌥D dictate · ⌃⌥P prompt · ⌃⌥C command · ⌃⌥V context", disabled = true },
-    { title = "Esc cancels while the pill is showing", disabled = true },
+    { title = "Language: " .. ((curLang == "auto") and "Detect Automatically" or wf.langName(curLang)), menu = wf.langMenu(curLang) },
     { title = "-" },
-    { title = "Speed", menu = {
-        { title = (curModel == "fast" and "✓ " or "   ") .. (curLang == "en" and "Fast (base.en, English only)" or "Fast (English only, not used for " .. wf.langName(curLang) .. ")"), fn = function()
-            if wf.engineBusy() then return end
-            wf.notify("Switching to Fast model…")
-            hs.task.new(wf.BASH, function() wf.notify("Fast mode on", 2) end, {wf.MODELSH, "fast"}):start()
-          end },
-        { title = (curModel == "accurate" and "✓ " or "   ") .. "Accurate (turbo, the default)", fn = function()
-            if wf.engineBusy() then return end
-            wf.notify("Switching to Accurate model…")
-            hs.task.new(wf.BASH, function() wf.notify("Accurate mode on", 2) end, {wf.MODELSH, "accurate"}):start()
-          end },
-        (function()
-          local has = hs.execute(wf.BASH .. " '" .. wf.MODELSH .. "' has-parakeet"):gsub("%s+", "") == "yes"
-          if not has then return { title = "   Parakeet (optional download, see the README)", disabled = true } end
-          return { title = (curModel == "parakeet" and "✓ " or "   ") .. "Parakeet (~0.4s, no vocabulary hint)", fn = function()
-            if wf.engineBusy() then return end
-            wf.notify("Switching to Parakeet…")
-            hs.task.new(wf.BASH, function(rc) wf.notify(rc == 0 and "Parakeet on. Whisper stays loaded as the fallback." or "Parakeet is not available.", 4) end, {wf.MODELSH, "parakeet"}):start()
-          end }
-        end)(),
-      } },
-    { title = "Language: " .. wf.langName(curLang), menu = wf.langMenu(curLang) },
-    { title = "Mute other audio while recording", checked = (wf.prefs and wf.prefs.mute_recording) and true or false,
+    { title = "Mute Sound While Recording", checked = (wf.prefs and wf.prefs.mute_recording) and true or false,
       fn = function()
         wf.prefs.mute_recording = not wf.prefs.mute_recording; wf.savePrefs()
         if not wf.prefs.mute_recording then wf.unmute() end
         wf.log("prefs: mute_recording=" .. (wf.prefs.mute_recording and "1" or "0"))
         wf.notify(wf.prefs.mute_recording and "Sound is muted while you record,\nand restored when you stop." or "Senti will not mute sound while recording.", 4, wf.TONE.ok)
       end },
-    { title = "Edit snippets…", fn = function() hs.execute("/usr/bin/open -t '" .. wf.SNIPPETS .. "'") end },
+    { title = "Edit Snippets…", fn = function() hs.execute("/usr/bin/open -t '" .. wf.SNIPPETS .. "'") end },
+  }
+  return items
+end
+
+-- Keyboard Shortcuts: a reference card, one sentence per gesture.
+local function shortcutsMenu()
+  return {
+    { title = "Hold Right ⌥ to Dictate", disabled = true },
+    { title = "Hold Right ⌘ to Write a Prompt", disabled = true },
+    { title = "Hold Fn to Edit Selected Text", disabled = true, tooltip = "With nothing selected, Fn writes a prompt, like right ⌘." },
     { title = "-" },
-    { title = "AI provider and key…", fn = function() wf.openPanel() end },
-    { title = "AI", menu = aiMenu() },
-    { title = "-" },
-    { title = "Voice check…", disabled = not hs.fs.attributes(wf.VCSH), fn = function() wf.openVoiceCheck(false) end },
-    { title = "Grant / test microphone", fn = function()
+    { title = "Press ⌃⌥D, ⌃⌥P or ⌃⌥C to Go Hands-Free", disabled = true, tooltip = "The same three modes without holding a key. Press again to stop." },
+    { title = "Press ⌃⌥V to Reply Using the Screen", disabled = true },
+    { title = "Press ⌃⌥L to Paste the Last Result", disabled = true },
+    { title = "Press Esc to Cancel", disabled = true },
+  }
+end
+
+-- Troubleshooting: permissions, the engine, the hotkeys, the log.
+local function troubleshootingMenu()
+  return {
+    { title = "Test Microphone…", fn = function()
         -- Step 1: request authorization (prompts on first use), then Step 2: verify capture.
         hs.task.new(wf.AUTH, function(_, aout)
           aout = (aout or ""):gsub("%s+","")
@@ -3069,44 +3087,68 @@ local function menu()
           end, {wf.DICTATE, "mictest"}):start()
         end, {"--request"}):start()
       end },
-    { title = "Grant screen recording (Context, and Prompt screenshots)", fn = function()
+    { title = "Allow Screen Recording…", tooltip = "Context mode, and screenshots in Prompt mode.", fn = function()
         hs.execute("/usr/sbin/screencapture -x -m '" .. wf.SHOT .. "' 2>/dev/null")  -- nudges the prompt
         wf.notify("System Settings ▸ Privacy ▸ Screen Recording →\nenable Hammerspoon, then relaunch it", 5, wf.TONE.warn)
         hs.execute("/usr/bin/open 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'")
       end },
-    (function()
-      if not wf.secureInput() then return { title = "Esc cancels a recording", disabled = true } end
-      return { title = "Secure input is on: Esc cannot cancel here", fn = function()
-        local who = wf.secureInputApp()
-        wf.notify((who and (who .. " has") or "An app has") .. " secure keyboard entry on (a password field, or\nTerminal's Secure Keyboard Entry). Holding a key still dictates, but Esc cannot cancel.", 7)
-      end }
-    end)(),
-    (function()
-      local n = wf.lastLength()
-      if n == 0 then return { title = "Paste last result (nothing kept)", disabled = true } end
-      return { title = "Paste last result (" .. n .. " characters)  ⌃⌥L", fn = function() wf.pasteLast() end }
-    end)(),
-    { title = "Re-arm hotkeys", fn = function() wf.armTap(); wf.notify("Hotkeys re-armed", 2, wf.TONE.ok) end },
-    (function()
-      local rival = wf.keyClash()
-      if not rival then return { title = "No other dictation tool is using Senti's keys", disabled = true } end
-      return { title = rival .. " is running on the same keys (Fn, right ⌘)", fn = function()
-        wf.notify(rival .. " and Senti both listen to Fn and right ⌘.\nOne press drives both. Quit one, or change its shortcuts.", 7, wf.TONE.warn)
-      end }
-    end)(),
+    { title = "Turn On Hotkeys Again", fn = rearmHotkeys },
+    { title = "Restart Speech Engine", fn = restartEngine },
     { title = "-" },
-    { title = "Restart engine", fn = function()
-        if wf.engineBusy() then return end
-        hs.execute("/bin/launchctl kickstart -k gui/$(id -u)/io.senti.server")
-        wf.notify("Whisper engine restarting…")
-      end },
-    { title = "Write diagnostics to log", fn = function()
+    { title = "Write Diagnostics to Log", fn = function()
         wf.diagToLog(); wf.notify("Diagnostics written to senti.log", 3, wf.TONE.ok)
       end },
-    { title = "Open log", fn = function() hs.execute("/usr/bin/open '" .. wf.LOG .. "'") end },
-    { title = "-" },
-    { title = "Quit Senti", fn = function() hs.application.get("Hammerspoon"):kill() end },
+    { title = "Open Log", fn = function() hs.execute("/usr/bin/open '" .. wf.LOG .. "'") end },
   }
+end
+
+wf.bar = hs.menubar.new()
+local function menu()
+  -- Re-read the key status in the background each time the menu opens, so a key set or
+  -- cleared from Terminal shows up by the next open (this one is built from the cache).
+  wf.refreshKeys()
+  local serverUp = hs.execute(wf.BASH .. " '" .. wf.DICTATE .. "' server"):gsub("%s+","") == "up"
+  local tapOn = wf.flagWatcher and wf.flagWatcher:isEnabled()
+  local curModel = hs.execute(wf.BASH .. " '" .. wf.MODELSH .. "' current"):gsub("%s+","")
+  local curLang = hs.execute(wf.BASH .. " '" .. wf.MODELSH .. "' lang current"):gsub("%s+","")
+  if curLang == "" then curLang = "en" end
+  local items = {}
+  local function add(t) items[#items + 1] = t end
+  if not serverUp then
+    add({ title = "Speech Engine Stopped", disabled = true })
+    add({ title = "Restart Speech Engine", fn = restartEngine })
+  end
+  if not tapOn then
+    add({ title = "Hotkeys Are Off", disabled = true })
+    add({ title = "Turn On Hotkeys", fn = rearmHotkeys })
+  end
+  if serverUp and tapOn then add({ title = "Senti: Ready", disabled = true }) end
+  local rival = wf.keyClash()
+  if rival then
+    add({ title = rival .. " Uses the Same Keys", fn = function()
+      wf.notify(rival .. " and Senti both listen to Fn and right ⌘.\nOne press drives both. Quit one, or change its shortcuts.", 7, wf.TONE.warn)
+    end })
+  end
+  if wf.secureInput() then
+    add({ title = "Secure Input Is On", tooltip = "Esc cannot cancel a recording while it is on.", fn = function()
+      local who = wf.secureInputApp()
+      wf.notify((who and (who .. " has") or "An app has") .. " secure keyboard entry on (a password field, or\nTerminal's Secure Keyboard Entry). Holding a key still dictates, but Esc cannot cancel.", 7)
+    end })
+  end
+  add({ title = "-" })
+  local n = wf.lastLength()
+  add({ title = "Paste Last Result", disabled = (n == 0), tooltip = (n > 0) and (n .. " characters, kept for 5 minutes. ⌃⌥L") or "Nothing kept.",
+        fn = function() wf.pasteLast() end })
+  add({ title = "-" })
+  add({ title = "Dictation", menu = dictationMenu(curModel, curLang) })
+  add({ title = "AI", menu = aiMenu() })
+  add({ title = "Keyboard Shortcuts", menu = shortcutsMenu() })
+  add({ title = "-" })
+  add({ title = "Voice Check…", disabled = not hs.fs.attributes(wf.VCSH), fn = function() wf.openVoiceCheck(false) end })
+  add({ title = "Troubleshooting", menu = troubleshootingMenu() })
+  add({ title = "-" })
+  add({ title = "Quit Senti", fn = function() hs.application.get("Hammerspoon"):kill() end })
+  return items
 end
 if wf.bar then wf.bar:setMenu(menu) end
 
@@ -4106,10 +4148,10 @@ kbd { font: 600 13px/1 -apple-system, system-ui, sans-serif; padding: 3px 6px; b
   var MARK = {
     __WF_MIC_DEAD__: ["Senti hears no sound.", "macOS may be blocking the microphone for Hammerspoon, or the input is muted.", true],
     __WF_TAP__: ["That was too short.", "Record again and say the whole thing.", false],
-    __WF_SERVER_DOWN__: ["The speech engine is not running.", "Choose Restart engine in the Senti menu, then record again.", false],
+    __WF_SERVER_DOWN__: ["The speech engine is not running.", "Choose Restart Speech Engine in the Senti menu, then record again.", false],
     __WF_TRANSCRIBE_FAILED__: ["Senti could not hear that take.", "Record again.", false],
     __WF_EMPTY__: ["Senti heard nothing.", "Speak a little closer to the microphone and record again.", false],
-    __WF_START_FAILED__: ["The recording did not start.", "Record again. If it keeps failing, choose Restart engine in the Senti menu.", false]
+    __WF_START_FAILED__: ["The recording did not start.", "Record again. If it keeps failing, choose Troubleshooting ▸ Restart Speech Engine in the Senti menu.", false]
   };
   function markNote(marker) {
     var c = MARK[marker] || ["Senti could not hear that take.", "Record again.", false];
@@ -4360,7 +4402,7 @@ kbd { font: 600 13px/1 -apple-system, system-ui, sans-serif; padding: 3px 6px; b
   function scrSummary(m) {
     if (S.err) {
       header(S.err === "english" ? "The voice check works in English only" : "Testing did not finish", "Nothing was saved.");
-      m.appendChild(el("p", null, S.err === "english" ? "Senti's language changed while the test ran. Choose English in the Senti menu and run the voice check again." : "Close this window and run the voice check again from the Senti menu. If it keeps failing, choose Restart engine first."));
+      m.appendChild(el("p", null, S.err === "english" ? "Senti's language changed while the test ran. Choose English under Dictation ▸ Language in the Senti menu and run the voice check again." : "Close this window and run the voice check again from the Senti menu. If it keeps failing, choose Troubleshooting ▸ Restart Speech Engine first."));
       foot([], [closeBtn(true)]); return;
     }
     var rows = arr(S.rows);
@@ -4560,7 +4602,7 @@ hs.task.new(wf.AUTH, function(_, out)
     wf.micOK = true
     wf.notify("Senti is ready. Hold right ⌥ to dictate.", 3, wf.TONE.ok)
   else
-    wf.notify("One step left: menu bar ▸ Grant / test microphone", 5, wf.TONE.warn)
+    wf.notify("One step left: Senti menu ▸ Troubleshooting ▸ Test Microphone", 5, wf.TONE.warn)
   end
 end, {"--probe"}):start()
 end
