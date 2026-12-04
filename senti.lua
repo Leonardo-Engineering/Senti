@@ -244,12 +244,13 @@ function wf.priceLine(m)
   return "$" .. wf.fmtPrice(m.input) .. " in, $" .. wf.fmtPrice(m.output) .. " out per 1M tokens"
 end
 
--- An estimate, labelled as one: about 1,500 tokens in and 250 out per prompt rewrite
--- (lead plan section 5, b1 4.10), list prices, nothing measured. Claude also bills
--- thinking tokens, which this leaves out, so it says so.
+-- An estimate, labelled as one: 1,694 tokens in and 39 out, the measured median of a Prompt
+-- rewrite without a screenshot (gpt-6-luna, 17 Nov 2026; CLAUDE.md, the same figures the
+-- website's price rows use), at list prices. Claude also bills thinking tokens, which this
+-- leaves out, so it says so. A screenshot raises it (median 4,597 in, 63 out).
 function wf.fmtCost(m)
   if not (m and m.input and m.output) then return nil end
-  local c = (m.input * 1500 + m.output * 250) / 1e6
+  local c = (m.input * 1694 + m.output * 39) / 1e6
   if c <= 0 then return "$0" end
   local d = math.max(2, 1 - math.floor(math.log(c, 10)))   -- 2 significant digits
   return "$" .. string.format("%." .. d .. "f", c)
@@ -3203,7 +3204,7 @@ h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
       ? "Pinned by SENTI_PROVIDER or SENTI_MODEL in the environment, so the list is read only."
       : "Pinned in config.local.sh, so the list is read only. Remove WF_AI_PROVIDER and WF_TEXT_MODEL there to pick here.";
     else if (!p.present) note.textContent = "Add a key above to use these models.";
-    else note.textContent = "US dollars per 1M tokens" + (S.checked ? ", checked " + S.checked : "") + ". Per prompt is an estimate for 1,500 tokens in and 250 out" + (p.id === "openai" ? "." : ", before thinking tokens.");
+    else note.textContent = "US dollars per 1M tokens" + (S.checked ? ", checked " + S.checked : "") + ". Per prompt is an estimate from the measured median of a Prompt rewrite: about 1,700 tokens in and 40 out, without a screenshot" + (p.id === "openai" ? "." : ", before thinking tokens.");
     if (!models.length) {
       list.appendChild(el("p", "empty", "No model list is installed. Run install.sh again to add ai-models.json."));
       return;
