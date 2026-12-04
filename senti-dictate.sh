@@ -432,7 +432,8 @@ clean_text() {
       # plain lower-case word: "iPhone", "macOS" and "eBay" stay as said.
       if ($lead && $out =~ /^([^ ]+)/) {
         (my $fw = $1) =~ s/[.,!?;:]+$//;
-        $out = uc(substr($out, 0, 1)) . substr($out, 1) if $fw =~ /^[a-z]+(?:(?:\x27|\xE2\x80\x99|-)[a-z]+)*$/;
+        # (bytes 80 to FF are the rest of a UTF-8 letter: "está", "café"; also the curly apostrophe)
+        $out = uc(substr($out, 0, 1)) . substr($out, 1) if $fw =~ /^[a-z][a-z\x80-\xFF]*(?:[\x27-][a-z\x80-\xFF]+)*$/;
       }
       $t = $out;
     }

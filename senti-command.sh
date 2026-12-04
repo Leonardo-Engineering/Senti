@@ -29,6 +29,7 @@ SEL=""
 if [ -n "$SELFILE" ] && [ -f "$SELFILE" ]; then SEL="$(cat "$SELFILE"; printf x)"; SEL="${SEL%x}"; fi
 blank "$CMD" && { printf '%s' "$SEL"; exit 0; }
 
+SEL_BODY=""; SEL_LEAD=""; SEL_TAIL=""
 WRAP='Wrap your entire output between <r> and </r> tags and put NOTHING outside them — no preamble, no explanation, no quotes, no markdown fences. Example: <r>your result here</r>'
 if ! blank "$SEL"; then
   # What the paste must keep that the model's trimmed answer loses: the first line's own
@@ -58,7 +59,7 @@ fi
 
 # Both the system prompt and the input ride the environment, never argv (the system prompt
 # is static today, but a later edit that put user text in it would otherwise leak).
-OUT="$(SENTI_SYS="$SYS" SENTI_IN="$INPUT" SENTI_MODE=command SENTI_PARTS="speech:${#CMD} selection:${#SEL}" \
+OUT="$(SENTI_SYS="$SYS" SENTI_IN="$INPUT" SENTI_MODE=command SENTI_PARTS="speech:${#CMD} selection:${#SEL_BODY}" \
        bash "$HOME/.config/senti/senti-ai.sh" 2>>"$WF_LOG")"
 RC=$?
 if [ "$RC" -ne 0 ] || blank "$OUT"; then

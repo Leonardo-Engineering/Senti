@@ -1169,8 +1169,8 @@ FEL="$(WF_VOCAB=0 bash -c 'eval "$(/usr/bin/sed -n "/^clean_text()/,/^}/p" "$0")
   && ok "a filler's ellipsis is a pause; its full stop goes back only at the end or before a capital" || bad "filler punctuation gave: $FEL"
 # The first letter is raised only when a leading filler or opener was dropped, and only on a plain
 # lower-case word: "iPhone", "macOS" and "eBay" stay as said.
-FCAP="$(WF_VOCAB=0 bash -c 'eval "$(/usr/bin/sed -n "/^clean_text()/,/^}/p" "$0")"; printf "%s|%s|%s|%s|%s" "$(clean_text "iPhone sales were up.")" "$(clean_text "macOS 27 shipped today.")" "$(clean_text "eBay listing is live.")" "$(clean_text "So, iPhone sales were up.")" "$(clean_text "um, so we ship")"' "$CFG/senti-dictate.sh" 2>/dev/null)"
-[ "$FCAP" = "iPhone sales were up.|macOS 27 shipped today.|eBay listing is live.|iPhone sales were up.|So we ship" ] \
+FCAP="$(WF_VOCAB=0 bash -c 'eval "$(/usr/bin/sed -n "/^clean_text()/,/^}/p" "$0")"; printf "%s|%s|%s|%s|%s|%s|%s" "$(clean_text "iPhone sales were up.")" "$(clean_text "macOS 27 shipped today.")" "$(clean_text "eBay listing is live.")" "$(clean_text "So, iPhone sales were up.")" "$(clean_text "um, so we ship")" "$(WF_LANG=es clean_text "uh, está bien")" "$(clean_text "um, don’t stop")"' "$CFG/senti-dictate.sh" 2>/dev/null)"
+[ "$FCAP" = "iPhone sales were up.|macOS 27 shipped today.|eBay listing is live.|iPhone sales were up.|So we ship|Está bien|Don’t stop" ] \
   && ok "clean_text keeps iPhone, macOS and eBay as said, and capitalises only after a dropped filler" || bad "first-letter case gave: $FCAP"
 AUD4="$(printf 'cloud code|Claude Code\n' > "$HOME/.cache/senti/ct-rules.txt"; WF_REPLACEMENTS="$HOME/.cache/senti/ct-rules.txt" bash -c 'eval "$(/usr/bin/sed -n "/^clean_text()/,/^}/p" "$0")"; printf "%s" "$(WF_LANG=ko clean_text "저는 cloud code를 매일 써요")"' "$CFG/senti-dictate.sh" 2>/dev/null)"
 [ "$AUD4" = "저는 Claude Code를 매일 써요" ] && ok "a dictionary rule fires before a Korean particle" || bad "Korean dictionary rule gave: $AUD4"
