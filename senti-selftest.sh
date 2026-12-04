@@ -1161,7 +1161,17 @@ AUD="$(printf 'centi|Senti\n' > "$HOME/.cache/senti/ct-rules.txt"; WF_REPLACEMEN
 AUD2="$(printf 'senti|Senti\n' > "$HOME/.cache/senti/ct-rules.txt"; WF_REPLACEMENTS="$HOME/.cache/senti/ct-rules.txt" bash -c 'eval "$(/usr/bin/sed -n "/^clean_text()/,/^}/p" "$0")"; printf "%s|%s|%s" "$(WF_LANG=en clean_text "I said “senti” twice.")" "$(WF_LANG=es clean_text "¡senti funciona!")" "$(WF_LANG=en clean_text "I mean, uh?, yes")"' "$CFG/senti-dictate.sh" 2>/dev/null)"
 [ "$AUD2" = "I said “Senti” twice.|¡Senti funciona!|I mean, yes" ] && ok "a dictionary rule fires next to curly quotes and an inverted mark; a filler before a comma adds no question mark" || bad "clean_text (2) gave: $AUD2"
 AUD3="$(printf 'jason|JSON\n' > "$HOME/.cache/senti/ct-rules.txt"; WF_REPLACEMENTS="$HOME/.cache/senti/ct-rules.txt" bash -c 'eval "$(/usr/bin/sed -n "/^clean_text()/,/^}/p" "$0")"; printf "%s|%s|%s|%s" "$(WF_LANG=zh clean_text "我用jason格式")" "$(WF_LANG=ja clean_text "jasonを使う")" "$(WF_LANG=en clean_text "Really, um?!")" "$(WF_LANG=en clean_text "the jasons file")"' "$CFG/senti-dictate.sh" 2>/dev/null)"
-[ "$AUD3" = "我用JSON格式|JSONを使う|Really?|The jasons file" ] && ok "a dictionary rule fires inside Chinese and Japanese text, not inside a longer Latin word; a filler hands back its first closing mark" || bad "clean_text (3) gave: $AUD3"
+[ "$AUD3" = "我用JSON格式|JSONを使う|Really?|the jasons file" ] && ok "a dictionary rule fires inside Chinese and Japanese text, not inside a longer Latin word; a filler hands back its first closing mark" || bad "clean_text (3) gave: $AUD3"
+# A filler with an ellipsis is a pause: its dots go with it, and a single mark goes back only at the
+# end or before a capital ("I think, um... we" used to become "I think. we").
+FEL="$(WF_VOCAB=0 bash -c 'eval "$(/usr/bin/sed -n "/^clean_text()/,/^}/p" "$0")"; printf "%s|%s|%s|%s|%s|%s" "$(clean_text "I think, um... we should ship it on Friday.")" "$(clean_text "Is that the right file, um?")" "$(clean_text "We should, uh.")" "$(clean_text "Um, okay so we ship.")" "$(clean_text "We ship, um. Then we rest.")" "$(clean_text "We ship, um. then we rest.")"' "$CFG/senti-dictate.sh" 2>/dev/null)"
+[ "$FEL" = "I think, we should ship it on Friday.|Is that the right file?|We should.|Okay so we ship.|We ship. Then we rest.|We ship, then we rest." ] \
+  && ok "a filler's ellipsis is a pause; its full stop goes back only at the end or before a capital" || bad "filler punctuation gave: $FEL"
+# The first letter is raised only when a leading filler or opener was dropped, and only on a plain
+# lower-case word: "iPhone", "macOS" and "eBay" stay as said.
+FCAP="$(WF_VOCAB=0 bash -c 'eval "$(/usr/bin/sed -n "/^clean_text()/,/^}/p" "$0")"; printf "%s|%s|%s|%s|%s" "$(clean_text "iPhone sales were up.")" "$(clean_text "macOS 27 shipped today.")" "$(clean_text "eBay listing is live.")" "$(clean_text "So, iPhone sales were up.")" "$(clean_text "um, so we ship")"' "$CFG/senti-dictate.sh" 2>/dev/null)"
+[ "$FCAP" = "iPhone sales were up.|macOS 27 shipped today.|eBay listing is live.|iPhone sales were up.|So we ship" ] \
+  && ok "clean_text keeps iPhone, macOS and eBay as said, and capitalises only after a dropped filler" || bad "first-letter case gave: $FCAP"
 AUD4="$(printf 'cloud code|Claude Code\n' > "$HOME/.cache/senti/ct-rules.txt"; WF_REPLACEMENTS="$HOME/.cache/senti/ct-rules.txt" bash -c 'eval "$(/usr/bin/sed -n "/^clean_text()/,/^}/p" "$0")"; printf "%s" "$(WF_LANG=ko clean_text "저는 cloud code를 매일 써요")"' "$CFG/senti-dictate.sh" 2>/dev/null)"
 [ "$AUD4" = "저는 Claude Code를 매일 써요" ] && ok "a dictionary rule fires before a Korean particle" || bad "Korean dictionary rule gave: $AUD4"
 SUT="$(SENTI_IN="$(/usr/bin/perl -e 'print "x" x 198, "\xe2\x80\x99tail"')" bash "$CFG/senti-session.sh" note "aud$$" "proj — t" prompt >/dev/null 2>&1; /bin/cat "$HOME"/.cache/senti/sessions/*aud$$* 2>/dev/null | /usr/bin/tail -1 | /usr/bin/cut -f3 | /usr/bin/perl -ne 'chomp; print((utf8::decode(my $c = $_)) ? "valid" : "broken")')"
@@ -1313,14 +1323,14 @@ case "$R1|$C1" in "Forward the message to the team."*"|ctx=1 ctx=0 ") ok "a repe
 # Parakeet (optional engine): a stand-in CLI and model. Default off; on only when picked AND
 # present AND the language is one it knows; a failure falls back to the whisper request.
 FPK="$HOME/.cache/senti/fakeparakeet"; FPM="$HOME/.cache/senti/fake-parakeet.bin"; : > "$FPM"
-printf '#!/bin/bash\n[ -n "${PK_FAIL:-}" ] && exit 3\n[ -n "${PK_HANG:-}" ] && exec /bin/sleep 60\nprintf "%%s\\n" "$@" > "%s.pk"\necho "from parakeet"\n' "$CARGS" > "$FPK"; /bin/chmod 700 "$FPK"
+printf '#!/bin/bash\n[ -n "${PK_FAIL:-}" ] && exit 3\n[ -n "${PK_HANG:-}" ] && exec /bin/sleep 60\nprintf "%%s\\n" "$@" > "%s.pk"\necho "From parakeet"\n' "$CARGS" > "$FPK"; /bin/chmod 700 "$FPK"
 eng_of() { ( unset WF_ENGINE WF_LANG WF_MODEL; WF_PARAKEET_CLI="$FPK"; WF_PARAKEET_MODEL="$1"; . "$CFG/config.sh"; printf %s "$WF_ENGINE" ); }
 MPOLD2="$(/bin/cat "$MP" 2>/dev/null || true)"; /bin/rm -f "$LP"
 /bin/rm -f "$MP"; E0="$(eng_of "$FPM")"; echo parakeet > "$MP"; E1="$(eng_of "$FPM")"; E2="$(eng_of "$HOME/none.bin")"; echo ja > "$LP"; E3="$(eng_of "$FPM")"; /bin/rm -f "$LP"
 [ "$E0|$E1|$E2|$E3" = "whisper|parakeet|whisper|whisper" ] && ok "Parakeet is used only when picked, present and the language is one it knows" || bad "engine resolution: '$E0|$E1|$E2|$E3'"
 pk_say() { WF_SOX="$FSOX2" WF_SOUNDS=0 bash "$CFG/senti-dictate.sh" start >/dev/null 2>&1
   for _i in $(/usr/bin/seq 1 100); do [ -s "$HOME/.cache/senti/capture.wav" ] && break; /bin/sleep 0.1; done
-  WF_PARAKEET_CLI="$FPK" WF_PARAKEET_MODEL="$FPM" WF_SOX="$FSOX2" WF_CURL="$FCURL" FAKE_TEXT="from whisper" WF_SOUNDS=0 WF_TAIL_MS=0 bash "$CFG/senti-dictate.sh" stop 2>/dev/null; }
+  WF_PARAKEET_CLI="$FPK" WF_PARAKEET_MODEL="$FPM" WF_SOX="$FSOX2" WF_CURL="$FCURL" FAKE_TEXT="From whisper" WF_SOUNDS=0 WF_TAIL_MS=0 bash "$CFG/senti-dictate.sh" stop 2>/dev/null; }
 /bin/rm -f "$CARGS"; P1="$(pk_say)"; P1C="$([ -e "$CARGS" ] && echo called || echo no)"
 P2="$(PK_FAIL=1 pk_say)"
 [ "$P1" = "From parakeet" ] && [ "$P1C" = "no" ] && ok "with Parakeet on, the clip goes to parakeet-cli and the whisper server is not called" || bad "parakeet path gave '$P1' (whisper $P1C)"

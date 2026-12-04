@@ -405,22 +405,35 @@ clean_text() {
     exit 0 if $t =~ /^((\[[^\]]*\]|\([^)]*\)|\*[^*]*\*)\s*)+$/;
     # Whisper tags non-speech sounds: drop them at the start, and bracketed or starred ones at
     # the end. A closing (parenthesis) is left alone: that can be an aside by the speaker.
-    $t =~ s/^(?:(?:\[[^\]]*\]|\([^)]*\)|\*[^*]*\*)\s*)+//;
+    my $lead = $t =~ s/^(?:(?:\[[^\]]*\]|\([^)]*\)|\*[^*]*\*)\s*)+// ? 1 : 0;   # a leading token was dropped
     $t =~ s/(?:\s*(?:\[[^\]]*\]|\*[^*]*\*))+$//;
     if ($ENV{FILLERS} eq "1" || $ENV{FILLERS} eq "2") {
       my $en = $ENV{FILLERS} eq "1";
       my @w = split / /, $t; my $n = scalar @w; my $out = "";
+      my $isf = sub { my $b = lc shift; $b =~ s/[.,!?;:]+$//; $en ? $b =~ /^(um+|uh+|uhm+|erm+|hmm+)$/ : $b =~ /^(uh+|uhm+|erm+|hmm+)$/ };
       for my $i (0 .. $#w) {
         my $tok = $w[$i]; my $base = lc $tok; my $p = "";
         $p = $1 if $base =~ /([.,!?;:]+)$/; $base =~ s/[.,!?;:]+$//;
-        if ($en ? $base =~ /^(um+|uh+|uhm+|erm+|hmm+)$/ : $base =~ /^(uh+|uhm+|erm+|hmm+)$/) {
-          if ($p =~ /^[,;:]*([.?!])[.?!]*$/ && $out ne "" && $out !~ /[.!?]$/) { my $e = $1; $out =~ s/[,;:]+$//; $out .= $e; }
+        if ($isf->($tok)) {
+          $lead = 1 if $out eq "";
+          # An ellipsis on a filler ("um...") is a pause and goes with it. A single closing mark
+          # goes back to the previous word only when the filler ends the text or the next kept
+          # word starts a sentence (upper case): "I think, um... we ship" keeps its comma.
+          if ($p !~ /\.\./ && $p =~ /^[,;:]*([.?!])[.?!]*$/ && $out ne "" && $out !~ /[.!?]$/) {
+            my $e = $1; my $j = $i + 1; $j++ while $j <= $#w && $isf->($w[$j]);
+            if ($j > $#w || $w[$j] =~ /^[A-Z]/) { $out =~ s/[,;:]+$//; $out .= $e; }
+          }
           next;
         }
-        next if $en && $i == 0 && $n > 2 && $p eq "," && $base =~ /^(so|okay|ok|well|like)$/;
+        if ($en && $i == 0 && $n > 2 && $p eq "," && $base =~ /^(so|okay|ok|well|like)$/) { $lead = 1; next; }
         $out = $out eq "" ? $tok : "$out $tok";
       }
-      $out = uc(substr($out, 0, 1)) . substr($out, 1) if length $out;
+      # Capitalise the new first word only when something before it was dropped, and only a
+      # plain lower-case word: "iPhone", "macOS" and "eBay" stay as said.
+      if ($lead && $out =~ /^([^ ]+)/) {
+        (my $fw = $1) =~ s/[.,!?;:]+$//;
+        $out = uc(substr($out, 0, 1)) . substr($out, 1) if $fw =~ /^[a-z]+(?:(?:\x27|\xE2\x80\x99|-)[a-z]+)*$/;
+      }
       $t = $out;
     }
     my @rules;
