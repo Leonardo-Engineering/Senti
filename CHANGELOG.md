@@ -15,6 +15,12 @@ All notable changes to Senti. Dates are in US Eastern time.
   replaced, for names that are ordinary words (Linear). English and the whisper engine only; the takes stay
   on the Mac and are deleted by `clear`.
 
+### Fixed
+
+- A quick tap of a hotkey no longer types "Thank you.": whisper writes that phrase (and a few others) over
+  near-silent audio, and a transcript that is only such a phrase from a quiet clip is now dropped. A spoken
+  "Thank you." is still typed. Whisper can still add one at the end of a long dictation (2 of 314 real clips).
+
 ## [1.4.0] 2026-12-01
 
 ### Added
