@@ -31,8 +31,8 @@ All notable changes to Senti. Dates are in US Eastern time.
   `## senti` heading in lower case counts as the Senti section.
 - Dictation no longer turns a hesitation such as "I think, um... we should" into "I think. we should"; the
   pause is dropped and the sentence stays whole.
-- Dictation no longer capitalises the first letter of every result, so "iPhone", "macOS" and "eBay" stay as
-  said; a first word is capitalised only when a leading "um" or "so," was dropped before it.
+- Dictation keeps a first word with a capital inside it as said: "iPhone", "macOS" and "eBay" no longer
+  become "IPhone", "MacOS" and "EBay". Other results still start with a capital letter.
 
 ## [1.4.0] 2026-12-01
 
