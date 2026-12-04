@@ -106,13 +106,13 @@ shasum -a 256 -c SHA256SUMS
   screen recording*, then relaunch Hammerspoon.
 
 **Language.** English by default. Pick another language, or automatic detection, in the menu bar
-(Language). Detection adds 0.3 to 0.8 seconds to each dictation. Any other Whisper language code works
+(**Dictation → Language**). Detection adds 0.3 to 0.8 seconds to each dictation. Any other Whisper language code works
 as `WF_LANG` in `~/.config/senti/config.local.sh` (`es`, `pt`, `zh`, `yue` and so on; a code Whisper
 does not know falls back to English). The opening phrases that ask for more context in
 Prompt mode ("think hard", "today let's work on") are English only.
 
 **Fast model (optional).** For a faster, English-only model, download it (148 MB) and switch in the
-menu bar (Speed, then Fast). This download is not checksum-verified:
+menu bar (**Dictation → Fast**). This download is not checksum-verified:
 
 ```bash
 curl -L -o ~/.local/share/whisper-models/ggml-base.en.bin \
@@ -124,7 +124,7 @@ whisper-cpp already installs. Measured on an M3 Pro on 15 November 2026, key-up 
 seconds against 0.50 for the default model, a 13 second clip 0.50 against 0.58, and a 21 second clip
 0.62 against 1.09. The gain is mostly on dictations longer than 14 seconds. It detects the language itself among 25 European ones (the Language menu does not steer it, and for any other language Senti uses the default model) and takes no vocabulary hint, so
 project names lean on your `replacements.txt`. Download the model (669 MB), check it, then pick
-Speed, then Parakeet in the menu bar. Senti uses Parakeet for dictations under 30 seconds and the default model for longer ones and whenever
+**Dictation → Parakeet** in the menu bar. Senti uses Parakeet for dictations under 30 seconds and the default model for longer ones and whenever
 Parakeet fails or takes longer than 10 seconds (`WF_PARAKEET_TIMEOUT`, 1 to 30). On real recorded speech the 2 engines were close in accuracy; the default model stays the default.
 
 ```bash
@@ -179,7 +179,7 @@ said, or a new mistake). A name your answer spells one way and its own takes ano
 misheard, for example) saves nothing: check its spelling. You see the outcome for each name and choose
 what to save; nothing is written without your click. A dozen takes cannot show every mistake, so it does not promise any: you can edit the
 lines it adds to `replacements.txt` at any time. English and the whisper engine only. The takes stay on your
-Mac and are deleted when the window closes. With Parakeet as the speed setting, the check records with
+Mac and are deleted when the window closes. With Parakeet chosen under Dictation, the check records with
 whisper, and a saved name to listen for helps whisper only.
 
 ## Prompt mode: what you said, written with care

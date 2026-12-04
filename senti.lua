@@ -4261,7 +4261,7 @@ kbd { font: 600 13px/1 -apple-system, system-ui, sans-serif; padding: 3px 6px; b
   function scrHello(m) {
     if (S.ready && S.lang !== "en") {
       header("Let Senti hear you", "The voice check works in English only.");
-      m.appendChild(el("p", null, "Senti's language is set to " + (S.langName || S.lang) + ". To run the voice check, choose Language, then English, in the Senti menu, and open Voice check again from the same menu."));
+      m.appendChild(el("p", null, "Senti's language is set to " + (S.langName || S.lang) + ". To run the voice check, choose English under Dictation ▸ Language in the Senti menu, and open Voice check again from the same menu."));
       foot([], [closeBtn(true)]); return;
     }
     header("Let Senti hear you", "About 2 minutes. Senti learns how you say the names you use.");
@@ -4274,7 +4274,7 @@ kbd { font: 600 13px/1 -apple-system, system-ui, sans-serif; padding: 3px 6px; b
     var n = el("div", "note"); n.appendChild(svg(G.lock));
     n.appendChild(el("span", null, "The recordings stay on this Mac and are deleted when this window closes. Nothing is sent anywhere."));
     m.appendChild(n);
-    if (S.parakeet) m.appendChild(el("p", null, "The voice check works in English with the whisper engine. It uses whisper for these takes; your Speed setting stays Parakeet."));
+    if (S.parakeet) m.appendChild(el("p", null, "The voice check works in English with the whisper engine. It uses whisper for these takes; Dictation stays on Parakeet."));
     var start = btn("start", S.ready ? "Start" : "Getting ready", "big primary", function () { post({ type: "vc_begin" }); }, !S.ready);
     foot([btn("later", "Not now", "big", close)], [start]);
   }
