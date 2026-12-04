@@ -405,7 +405,7 @@ clean_text() {
     exit 0 if $t =~ /^((\[[^\]]*\]|\([^)]*\)|\*[^*]*\*)\s*)+$/;
     # Whisper tags non-speech sounds: drop them at the start, and bracketed or starred ones at
     # the end. A closing (parenthesis) is left alone: that can be an aside by the speaker.
-    my $lead = $t =~ s/^(?:(?:\[[^\]]*\]|\([^)]*\)|\*[^*]*\*)\s*)+// ? 1 : 0;   # a leading token was dropped
+    $t =~ s/^(?:(?:\[[^\]]*\]|\([^)]*\)|\*[^*]*\*)\s*)+//;
     $t =~ s/(?:\s*(?:\[[^\]]*\]|\*[^*]*\*))+$//;
     if ($ENV{FILLERS} eq "1" || $ENV{FILLERS} eq "2") {
       my $en = $ENV{FILLERS} eq "1";
@@ -415,29 +415,26 @@ clean_text() {
         my $tok = $w[$i]; my $base = lc $tok; my $p = "";
         $p = $1 if $base =~ /([.,!?;:]+)$/; $base =~ s/[.,!?;:]+$//;
         if ($isf->($tok)) {
-          $lead = 1 if $out eq "";
           # An ellipsis on a filler ("um...") is a pause and goes with it. A single closing mark
           # goes back to the previous word only when the filler ends the text or the next kept
           # word starts a sentence (upper case): "I think, um... we ship" keeps its comma.
-          # An ellipsis at the very end still ends the sentence ("We should, uh..." -> "We should.").
-          # A capital "I" (alone, or with an apostrophe after it) is the pronoun, not a new sentence.
-          my $e = ($p =~ /\.\./) ? "." : ($p =~ /^[,;:]*([.?!])[.?!]*$/) ? $1 : undef;
+          # An ellipsis is a pause, even before a name ("on, um... Vercel today"); only at the very end
+          # does it end the sentence ("We should, uh..." -> "We should.").
+          my $ell = ($p =~ /\.\./) ? 1 : 0;
+          my $e = $ell ? "." : ($p =~ /^[,;:]*([.?!])[.?!]*$/) ? $1 : undef;
           if (defined $e && $out ne "" && $out !~ /[.!?]$/) {
             my $j = $i + 1; $j++ while $j <= $#w && $isf->($w[$j]);
-            if ($j > $#w || ($w[$j] =~ /^[A-Z]/ && $w[$j] !~ /^I(?:[\x27\x{2019}]|\xE2\x80\x99|[.,!?;:]*$)/)) { $out =~ s/[,;:]+$//; $out .= $e; }
+            if ($j > $#w || (!$ell && $w[$j] =~ /^[A-Z]/)) { $out =~ s/[,;:]+$//; $out .= $e; }
           }
           next;
         }
-        if ($en && $i == 0 && $n > 2 && $p eq "," && $base =~ /^(so|okay|ok|well|like)$/) { $lead = 1; next; }
+        next if $en && $i == 0 && $n > 2 && $p eq "," && $base =~ /^(so|okay|ok|well|like)$/;
         $out = $out eq "" ? $tok : "$out $tok";
       }
-      # Capitalise the new first word only when something before it was dropped, and only a
-      # plain lower-case word: "iPhone", "macOS" and "eBay" stay as said.
-      if ($lead && $out =~ /^([^ ]+)/) {
-        (my $fw = $1) =~ s/[.,!?;:]+$//;
-        # (bytes 80 to FF are the rest of a UTF-8 letter: "está", "café"; also the curly apostrophe)
-        $out = uc(substr($out, 0, 1)) . substr($out, 1) if $fw =~ /^[a-z][a-z\x80-\xFF]*(?:[\x27-][a-z\x80-\xFF]+)*$/;
-      }
+      # Capitalise the first letter (whisper starts some results lower case: 14 of 308 of the owner\x27s
+      # real transcripts, 4 Dec 2026), except a first word with a capital inside it: "iPhone", "macOS"
+      # and "eBay" stay as said.
+      $out = uc(substr($out, 0, 1)) . substr($out, 1) if length $out && $out !~ /^[a-z\x80-\xFF]*[a-z][A-Z]/;
       $t = $out;
     }
     my @rules;
