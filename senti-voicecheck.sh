@@ -189,12 +189,21 @@ if SUB == "suggest":
     # ends one ("Zorvex, Vercel and Supabase" is three names, not "Zorvex Vercel"); an ordinary word
     # that only opens a sentence ("Please") is not a name; "I" never is.
     toks = re.findall(r"[A-Za-z][A-Za-z0-9\x27-]*[A-Za-z0-9]|[A-Za-z]|[.!?,;:]", t or "")
+    # A contraction (I\x27m, We\x27re, Don\x27t, It\x27s) is never a name; a possessive is its stem ("Maro\x27s" is Maro).
+    def unclitic(w):
+        m = re.match(r"^([A-Za-z][A-Za-z0-9-]*)\x27([A-Za-z]+)$", w)
+        if not m: return w
+        stem, tail = m.group(1), m.group(2).lower()
+        if tail != "s" or w.lower().endswith("n\x27t"): return ","
+        if stem.lower() in ("i", "it", "that", "there", "here", "what", "who", "he", "she", "let", "where", "how", "when", "this"): return ","
+        return stem
+    toks = [unclitic(w) for w in toks]
     out, run, run_start, start = [], [], False, True
     for w in toks + ["."]:
         if w in ".!?,;:" or not (w[0].isupper() and w != "I"):
             if run:
                 phrase = " ".join(run)
-                opener = len(run) == 1 and run_start and run[0].lower() in WORDS
+                opener = len(run) == 1 and run_start and is_word(run[0])
                 if not opener and name_ok(phrase) and phrase.lower() not in known and phrase.lower() not in {x.lower() for x in out}:
                     out.append(phrase)
                 run = []
@@ -224,9 +233,13 @@ if SUB == "save":
 # analyze: {"clips":[{"id":..,"ref":..,"name":..}], "names":[..]}
 clips = [c for c in spec.get("clips", []) if isinstance(c, dict) and IDS.match(str(c.get("id", ""))) and os.path.isdir(os.path.join(VC, c["id"]))]
 names = [n for n in spec.get("names", []) if name_ok(n)][:10]
-base = {c["id"]: hear(c["id"], REPL) for c in clips}
+base = {}
+for c in clips:   # past the deadline a take is not heard: its name ends as no-take, never as a guess
+    base[c["id"]] = hear(c["id"], REPL) if time.time() < DEADLINE else None
 res, accepted = {}, []
 for n in names:
+    if time.time() >= DEADLINE:
+        res[n] = {"status": "not-checked"}; continue
     mine = [c for c in clips if c.get("name") == n and isinstance(c.get("ref"), str) and n in c["ref"]]
     if not mine or any(base[c["id"]] is None for c in mine):
         res[n] = {"status": "no-take"}; continue
@@ -263,7 +276,9 @@ def damage(names_on):
         if t is None: return "a take lost its text"
         if repeats(t) and not repeats(b): return "a repeated sentence"
         for n in names_on:
-            if c.get("name") != n and right(t, n) and not right(b, n) and n not in (c.get("ref") or ""): return "the name written where it was not said"
+            # The answer to the question (q1) has no reference text: a name the fix now spells right there is
+            # most likely one the user said, so only the takes with a reference can show an inserted name.
+            if c.get("ref") and c.get("name") != n and right(t, n) and not right(b, n) and n not in c["ref"]: return "the name written where it was not said"
         if c.get("ref") and c.get("name") not in names_on and errors(c["ref"], t) > errors(c["ref"], b): return "a new mistake in another take"
     return None
 # A set that passed its last check stays, even if that check ended after the deadline; only a set that

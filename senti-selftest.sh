@@ -1248,6 +1248,9 @@ case "$V6" in "Deploy to versal."*) ok "the user's rules run after the built-in 
 # own takes come back as "Corbit": written two ways, so nothing may be saved for it. Linear stands in the
 # answer capitalised and its takes come back lowercase: capitals alone are not another spelling, so it stays
 # a hint. The comma list in the answer must give separate names, never "Quorbit Tandor".
+# A contraction ("I'm") is never suggested and a possessive gives its stem ("Maro's" is Maro). The answer
+# also says "zedd", a mangled Zed: a fix that spells it right there is not "the name written where it was
+# not said" (the answer has no reference text), so Zed must still be accepted.
 # (Linear is listed before Blank: when two names each do damage and no single one left out clears it,
 # the engine drops the LAST accepted name, so a good name listed last would be lost. Known, fails closed.)
 FCURL4="$HOME/.cache/senti/fakecurl4"
@@ -1259,7 +1262,7 @@ id="$(/usr/bin/basename "$(/usr/bin/dirname "$f")")"
 case "$id" in
   r1) printf '%s' "Senti types what I say into any app on my Mac." ;;
   r2) case "$h" in *Blank*) printf '%s' "" ;; *) printf '%s' "Please check the numbers again before the meeting on Friday." ;; esac ;;
-  q1) case "$h" in *Boom*) printf '%s' "I work on Quorbit, Tandor and Linear with my team. I work on Quorbit, Tandor and Linear with my team." ;; *) printf '%s' "I work on Quorbit, Tandor and Linear with my team." ;; esac ;;
+  q1) case "$h" in *Boom*) printf '%s' "I'm working on Quorbit, Tandor and Linear with Maro's team, and zedd. I'm working on Quorbit, Tandor and Linear with Maro's team, and zedd." ;; *) printf '%s' "I'm working on Quorbit, Tandor and Linear with Maro's team, and zedd." ;; esac ;;
   n1a|n1b) case "$h" in *Zed*) printf '%s' "Next I want to talk about Zed with you." ;; *) printf '%s' "Next I want to talk about zedd with you." ;; esac ;;
   n2a|n2b) case "$h" in *Boom*) printf '%s' "Next I want to talk about Boom with you." ;; *) printf '%s' "Next I want to talk about boomm with you." ;; esac ;;
   n3a|n3b) case "$h" in *Blank*) printf '%s' "Next I want to talk about Blank with you." ;; *) printf '%s' "Next I want to talk about blanc with you." ;; esac ;;
@@ -1290,7 +1293,7 @@ VMODE="$(/usr/bin/stat -f %Lp "$HOME/.cache/senti/voicecheck" 2>/dev/null)"
 vc start "../escape" >/dev/null 2>&1; VBAD=$?
 [ "$VMODE" = 700 ] && [ "$VBAD" = 2 ] && ok "voice check: recordings in a 700 folder, and a take id that is not on the fixed list is refused" || bad "voice check folder mode $VMODE, bad id exit $VBAD"
 VSUG="$(vc suggest 2>/dev/null)"
-case "$VSUG" in *'"Quorbit", "Tandor", "Linear"'*) ok "voice check: names heard in the answer to the question are suggested, a comma list as separate names" ;; *) bad "voice check suggest gave: $VSUG" ;; esac
+case "$VSUG" in *'"suggestions": ["Quorbit", "Tandor", "Linear", "Maro"'*) case "$VSUG" in *'"I'"'"'m"'*) bad "voice check suggested a contraction: $VSUG" ;; *) ok "voice check: names heard in the answer are suggested, a comma list as separate names, a possessive as its stem, never a contraction" ;; esac ;; *) bad "voice check suggest gave: $VSUG" ;; esac
 VCN="$(canary vc)"
 R1='Senti types what I say into any app on my Mac.'; NR='Next I want to talk about NAME with you.'
 VSPEC="{\"clips\":[{\"id\":\"r1\",\"ref\":\"$R1\"},{\"id\":\"r2\",\"ref\":\"Please check the numbers again before the meeting on Friday.\"},{\"id\":\"q1\"},{\"id\":\"n1a\",\"ref\":\"${NR/NAME/Zed}\",\"name\":\"Zed\"},{\"id\":\"n1b\",\"ref\":\"${NR/NAME/Zed}\",\"name\":\"Zed\"},{\"id\":\"n2a\",\"ref\":\"${NR/NAME/Boom}\",\"name\":\"Boom\"},{\"id\":\"n2b\",\"ref\":\"${NR/NAME/Boom}\",\"name\":\"Boom\"},{\"id\":\"n3a\",\"ref\":\"${NR/NAME/Blank}\",\"name\":\"Blank\"},{\"id\":\"n3b\",\"ref\":\"${NR/NAME/Blank}\",\"name\":\"Blank\"},{\"id\":\"n4a\",\"ref\":\"${NR/NAME/$VCN}\",\"name\":\"$VCN\"},{\"id\":\"n4b\",\"ref\":\"${NR/NAME/$VCN}\",\"name\":\"$VCN\"},{\"id\":\"n5a\",\"ref\":\"${NR/NAME/Quorbit}\",\"name\":\"Quorbit\"},{\"id\":\"n5b\",\"ref\":\"${NR/NAME/Quorbit}\",\"name\":\"Quorbit\"},{\"id\":\"n6a\",\"ref\":\"${NR/NAME/Linear}\",\"name\":\"Linear\"},{\"id\":\"n6b\",\"ref\":\"${NR/NAME/Linear}\",\"name\":\"Linear\"}],\"names\":[\"Boom\",\"Zed\",\"Linear\",\"Blank\",\"$VCN\",\"Quorbit\"]}"
