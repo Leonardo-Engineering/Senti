@@ -14,7 +14,8 @@ All notable changes to Senti. Dates are in US Eastern time.
   (`senti-voicecheck.sh`) hears short
   takes through Senti's own dictation path, tests the names a person says on their own recordings and saves
   only what passes and what they accept to `replacements.txt`. A name becomes a fix only when the same wrong
-  form came back twice and is not an ordinary word, and a hint only when it fixes its own takes and makes no
+  form came back twice and is not an ordinary word (macOS's spell checker decides, so modern words such as
+  "email" count as words; a form with a digit never becomes a fix), and a hint only when it fixes its own takes and makes no
   other take worse (a repeated sentence, the name written where it was not said, or a new mistake). A name
   the answer spells one way and its own takes another saves nothing, because a kept suggestion that Senti
   misheard would otherwise teach it the misspelling. A line

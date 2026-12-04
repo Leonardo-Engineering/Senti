@@ -1270,7 +1270,15 @@ esac
 FAKECURL4
 /bin/chmod 700 "$FCURL4"
 VCR="$HOME/.cache/senti/vc-repl.txt"; printf 'cloud md|CLAUDE.md\n' > "$VCR"
-vc() { WF_SOX="$FSOX2" WF_CURL="$FCURL4" WF_REPLACEMENTS="$VCR" WF_TAIL_MS=0 bash "$CFG/senti-voicecheck.sh" "$@"; }
+# A stand-in for macOS's spell checker (the engine asks it through osascript): it knows a few modern
+# words the 1934 word list lacks, so the test does not depend on the machine's own dictionaries.
+FOSA="$HOME/.cache/senti/fakeosascript"
+/bin/cat > "$FOSA" <<'FAKEOSA'
+#!/bin/bash
+printf '%s\n' "$SENTI_WORDS" | while IFS= read -r w; do case "$(printf '%s' "$w" | /usr/bin/tr 'A-Z' 'a-z')" in email|google|okay|repo|country|clouds|blanc|kilo) echo 1 ;; *) echo 0 ;; esac; done
+FAKEOSA
+/bin/chmod 700 "$FOSA"
+vc() { WF_SOX="$FSOX2" WF_CURL="$FCURL4" WF_REPLACEMENTS="$VCR" WF_TAIL_MS=0 SENTI_OSASCRIPT="$FOSA" bash "$CFG/senti-voicecheck.sh" "$@"; }
 echo en > "$LP"
 VCT=""; for id in r1 r2 q1 n1a n1b n2a n2b n3a n3b n4a n4b n5a n5b n6a n6b; do
   vc start "$id" >/dev/null 2>&1
@@ -1295,12 +1303,24 @@ case "$VA" in *'"Zed": {"status": "fix", "heard": "zedd", "fix": "zedd"}'*) ok "
 case "$VA" in *'"Quorbit": {"status": "spelling", "heard": "Corbit"}'*) ok "voice check: a name the answer spells one way and its own takes another saves nothing (no fix, no hint)" ;; *) bad "voice check: a name written two ways was not refused: $VA" ;; esac
 case "$VA" in *'"Linear": {"status": "hint", "heard": "linear", "fix": null}'*) ok "voice check: capitals alone are not another spelling (Linear in the answer, linear in its takes: a hint)" ;; *) bad "voice check: a capitals-only difference was refused: $VA" ;; esac
 [ "$LEAK" = 0 ] && ok "voice check: typed names never appear on a command line (ps canary)" || bad "LEAK: a typed name was visible in ps during the voice check"
-SENTI_IN="{\"accept\":[{\"name\":\"Zed\",\"fix\":\"zedd\"},{\"name\":\"Quorbit\",\"fix\":null},{\"name\":\"Quorbit\",\"fix\":null},{\"name\":\"Torvane\",\"fix\":\"country\"},{\"name\":\"Clouds\",\"fix\":\"clouds\"},{\"name\":\"$VCN\",\"fix\":null}]}" vc save >/dev/null 2>&1 & VP=$!
+SENTI_IN="{\"accept\":[{\"name\":\"Zed\",\"fix\":\"zedd\"},{\"name\":\"Quorbit\",\"fix\":null},{\"name\":\"Quorbit\",\"fix\":null},{\"name\":\"Torvane\",\"fix\":\"country\"},{\"name\":\"Clouds\",\"fix\":\"clouds\"},{\"name\":\"Emil\",\"fix\":\"email\"},{\"name\":\"Kilo\",\"fix\":\"42\"},{\"name\":\"$VCN\",\"fix\":null}]}" vc save >/dev/null 2>&1 & VP=$!
 while kill -0 "$VP" 2>/dev/null; do SNAP="$(psnap)"; case "$SNAP" in *"$VCN"*) LEAK=1 ;; esac; done; wait "$VP"
 VS="$(/bin/cat "$VCR")"
 VQ="$(/usr/bin/grep -c '^|Quorbit$' "$VCR")"
-case "$VS" in *"# Voice check, "*"zedd|Zed"*"|Quorbit"*) case "$VS" in *"country|"*|*"clouds|"*) bad "voice check saved a fix that is an ordinary word (or its plural)" ;; *) [ "$VQ" = 1 ] && ok "voice check: save writes the fix and the hint-only name once, never an ordinary-word fix" || bad "voice check saved Quorbit $VQ times" ;; esac ;; *) bad "voice check save wrote: $VS" ;; esac
+case "$VS" in *"# Voice check, "*"zedd|Zed"*"|Quorbit"*) case "$VS" in *"country|"*|*"clouds|"*|*"email|"*|*"42|"*) bad "voice check saved a fix that is an ordinary word, a modern word the old list lacks, or a number" ;; *) [ "$VQ" = 1 ] && ok "voice check: save writes the fix and the hint-only name once, never a fix that is an ordinary word (email included) or a number" || bad "voice check saved Quorbit $VQ times" ;; esac ;; *) bad "voice check save wrote: $VS" ;; esac
 [ "$LEAK" = 0 ] && ok "voice check: a typed name never appears on a command line while saving (ps canary)" || bad "LEAK: a typed name was visible in ps during save"
+# The hint Senti sends is cut at 220 characters on a whole name (a fragment would steer whisper toward a
+# word nobody said), and a long git branch counts for at most 40 characters: the voice check's budget
+# assumes both.
+HB="$HOME/.cache/senti/hint-repl.txt"; : > "$HB"
+for i in 01 02 03 04 05 06 07 08 09 10 11 12; do printf 'x%s|Longername%sabcd\n' "$i" "$i" >> "$HB"; done
+HBR="feature/an-extremely-long-branch-name-that-goes-on-and-on"
+/bin/mkdir -p "$HOME/code/hintproj/.git"; printf 'ref: refs/heads/%s\n' "$HBR" > "$HOME/code/hintproj/.git/HEAD"
+/usr/bin/sed -n '/^build_bias() {/,/^}$/p' "$CFG/senti-dictate.sh" > "$HOME/.cache/senti/bb.sh"
+HINT="$(SENTI_SLABEL="hintproj — x" WF_REPLACEMENTS="$HB" bash -c 'log() { :; }; . "$1"; build_bias' _ "$HOME/.cache/senti/bb.sh")"
+HT="${HINT#Vocabulary: }"; HT="${HT%.}"
+case "$HINT" in "Vocabulary: hintproj, ${HBR:0:40}, Longername01abcd, "*"abcd.") [ "${#HT}" -le 220 ] && ok "the hint is cut on a whole name and a long branch counts for 40 characters" || bad "hint longer than 220: ${#HT}" ;; *) bad "hint cut wrong: '$HINT'" ;; esac
+/bin/rm -rf "$HOME/code/hintproj"; /bin/rm -f "$HOME/.cache/senti/bb.sh"
 vc clear >/dev/null 2>&1
 [ ! -e "$HOME/.cache/senti/voicecheck" ] && ok "voice check: clear deletes every recording" || bad "voice check recordings left after clear"
 /bin/rm -f "$VCR" "$VOUT" "$FCURL4"

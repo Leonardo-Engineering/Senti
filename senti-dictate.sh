@@ -149,7 +149,7 @@ build_bias() {
   # commit id, not "ref: ", and adds no term, as before.
   if [ -n "${proj// /}" ] && [ -d "$HOME/code/$proj/.git" ]; then
     head=""; IFS= read -r head < "$HOME/code/$proj/.git/HEAD" 2>/dev/null
-    case "$head" in "ref: refs/heads/"?*) branch="${head#ref: refs/heads/}"; terms="$terms, $branch" ;; esac
+    case "$head" in "ref: refs/heads/"?*) branch="${head#ref: refs/heads/}"; branch="${branch:0:40}"; terms="$terms, $branch" ;; esac
   fi
   # Replacement targets are, by definition, words this user says and whisper mishears.
   if [ -f "$WF_REPLACEMENTS" ]; then
@@ -170,7 +170,10 @@ build_bias() {
     while :; do case "$t" in *", "*) t="${t#*, }"; n=$((n+1)) ;; *) break ;; esac; done
     log "bias: $n terms"
   fi
-  printf 'Vocabulary: %s.' "${terms:0:220}"
+  # Cut at 220 characters on a whole term: a fragment ("Harr") would steer whisper toward a word
+  # nobody said. The voice check's budget (senti-voicecheck.sh in_budget) assumes this cut.
+  if [ "${#terms}" -gt 220 ]; then terms="${terms:0:220}"; case "$terms" in *", "*) terms="${terms%, *}" ;; esac; fi
+  printf 'Vocabulary: %s.' "$terms"
 }
 
 # A whisper repetition loop: the whole answer twice, one sentence of 2+ words back to back, or

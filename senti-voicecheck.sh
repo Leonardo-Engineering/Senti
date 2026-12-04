@@ -118,13 +118,38 @@ def is_word(w):     # a dictionary word, or a plain plural / verb form of one ("
         if w.endswith(suf) and len(w) > len(suf) + 2 and (w[: -len(suf)] + back) in WORDS: return True
     return False
 
+# The 1934 word list misses modern words (email, Google, repo, okay) and every digit, so a name heard as
+# "email" twice would save email|Emil and rewrite every later "email". macOS\x27s own spell checker knows
+# them (and any word the user taught it); it answers in-process through osascript with the words in the
+# environment, never argv. No answer means no fix (fail closed), as without a dictionary.
+OSA = os.environ.get("SENTI_OSASCRIPT") or "/usr/bin/osascript"
+SPELL_JS = ("ObjC.import(\"AppKit\"); var ws = ObjC.unwrap($.NSProcessInfo.processInfo.environment.objectForKey(\"SENTI_WORDS\")).split(\"\\n\"); "
+            "var sc = $.NSSpellChecker.sharedSpellChecker; ws.map(function (w) { return sc.checkSpellingOfStringStartingAt($(w), 0).location > 1e9 ? \"1\" : \"0\"; }).join(\"\\n\")")
+KNOWN = {}
+def spell_known(words):
+    todo = [w for w in dict.fromkeys(words) if w not in KNOWN]
+    if todo:
+        try:
+            r = subprocess.run([OSA, "-l", "JavaScript", "-e", SPELL_JS], env=dict(os.environ, SENTI_WORDS="\n".join(todo)),
+                               capture_output=True, text=True, timeout=10)
+            got = r.stdout.split() if r.returncode == 0 else []
+        except (OSError, subprocess.SubprocessError):
+            got = []
+        if len(got) != len(todo) or any(g not in ("0", "1") for g in got): return None
+        for w, g in zip(todo, got): KNOWN[w] = (g == "1")
+    return {w: KNOWN[w] for w in words}
+
 def safe_fix(form, name):
     if not WORDS: return False           # no dictionary to check against: hints only, never a fix
     if not isinstance(form, str) or not form or len(form) > 40 or not form.isascii() or any(c in form for c in "|#\n"): return False
-    f = form.lower(); parts = f.split()
-    if f == name.lower(): return name != form and not all(is_word(p) for p in parts)   # capitals only
-    if len(parts) == 1: return not is_word(f)
-    return not all(is_word(p) for p in parts)
+    if re.search(r"[0-9]", form): return False   # "4" for Kilo would rewrite every 4
+    f = form.lower(); parts = form.split()
+    known = spell_known(parts)
+    if known is None: return False
+    def word(p): return is_word(p) or known[p]
+    if f == name.lower(): return name != form and not all(word(p) for p in parts)   # capitals only
+    if len(parts) == 1: return not word(parts[0])
+    return not all(word(p) for p in parts)
 
 def user_lines():
     try: return open(REPL, encoding="utf-8", errors="replace").read()
@@ -141,7 +166,11 @@ def in_budget(name, lines):   # build_bias keeps 12 targets and 220 characters, 
         if "|" in l and not l.lstrip().startswith("#"):
             t = l.split("|", 1)[1].strip()
             if t and t not in tg: tg.append(t)
-    hint = ", ".join(["a-project-name", "main"] + tg[:12])[:220]
+    # The worst case Senti sends: a 40-character project and a 40-character branch (build_bias caps both)
+    # before the names, cut at 220 characters on a whole name. A name that fits only in a short window is
+    # reported as no-room, never as a hint that some windows would cut off.
+    hint = ", ".join(["p" * 40, "b" * 40] + tg[:12])
+    if len(hint) > 220: hint = hint[:220].rsplit(", ", 1)[0]
     return re.search(r"(?:^|, )" + re.escape(name) + r"(?:,|$)", hint) is not None
 
 def entry(name, fix):
@@ -221,10 +250,12 @@ for n in names:
     res[n] = {"status": ("fix" if fix else "hint") if ok else "not-helped", "heard": forms[0] if forms else "", "fix": fix}
     if ok: accepted.append(n)
 # The final set is checked on every other take: a name stays only if nothing else gets worse.
+TIMEOUT = "out of time"   # damage() could not finish: neither clean nor a culprit
 def damage(names_on):
     if not names_on: return None
     p, _ = repl_with([entry(n, res[n]["fix"]) for n in names_on])
     for c in clips:
+        if time.time() >= DEADLINE: return TIMEOUT
         b = base[c["id"]]
         if b is None: continue
         t = hear(c["id"], p)
@@ -235,15 +266,21 @@ def damage(names_on):
             if c.get("name") != n and right(t, n) and not right(b, n) and n not in (c.get("ref") or ""): return "the name written where it was not said"
         if c.get("ref") and c.get("name") not in names_on and errors(c["ref"], t) > errors(c["ref"], b): return "a new mistake in another take"
     return None
-dropped = []
-while accepted and time.time() < DEADLINE:
+# A set that passed its last check stays, even if that check ended after the deadline; only a set that
+# was never shown clean is "not-checked". Every check, the leave-one-out ones too, stops at the deadline.
+dropped, verified = [], False
+while accepted:
     worse = damage(accepted)
-    if not worse: break
-    culprit = accepted[-1]
+    if worse == TIMEOUT: break
+    if not worse: verified = True; break
+    culprit, timed_out = accepted[-1], False
     for n in accepted:                            # leave one out: the name whose removal clears the damage
-        if not damage([m for m in accepted if m != n]): culprit = n; break
+        w = damage([m for m in accepted if m != n])
+        if w == TIMEOUT: timed_out = True; break
+        if not w: culprit = n; break
+    if timed_out: break
     accepted.remove(culprit); res[culprit]["status"] = "dropped"; res[culprit]["why"] = worse; dropped.append(culprit)
-if accepted and time.time() >= DEADLINE:
+if accepted and not verified:
     for n in accepted: res[n]["status"] = "not-checked"
     dropped += accepted; accepted = []
 print(json.dumps({"names": res, "accepted": accepted, "dropped": dropped}))
