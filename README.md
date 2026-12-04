@@ -506,8 +506,8 @@ prompt has not been measured on the current rules.
 
 **Obsidian.** Senti reads only the vault folders you list, so don't list one that holds notes about
 people. It picks the note for the project in the window title and sends its `## Senti` section if it
-has one, otherwise its `## For future Claude` section, otherwise its first 10 lines, capped at 700
-bytes. Notes and folders that resolve outside the listed folders, including through symlinks, are
+has one (an empty `## Senti` section sends nothing), otherwise its `## For future Claude` section,
+otherwise its first 10 lines, capped at 700 bytes. Notes and folders that resolve outside the listed folders, including through symlinks, are
 ignored. Senti looks for the vault at `~/Documents/Obsidian Vault`; set `WF_VAULT` if yours is elsewhere.
 Add to `~/.config/senti/config.local.sh`:
 

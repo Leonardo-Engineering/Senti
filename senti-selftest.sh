@@ -1167,6 +1167,8 @@ AUD3="$(printf 'jason|JSON\n' > "$HOME/.cache/senti/ct-rules.txt"; WF_REPLACEMEN
 FEL="$(WF_VOCAB=0 bash -c 'eval "$(/usr/bin/sed -n "/^clean_text()/,/^}/p" "$0")"; printf "%s|%s|%s|%s|%s|%s" "$(clean_text "I think, um... we should ship it on Friday.")" "$(clean_text "Is that the right file, um?")" "$(clean_text "We should, uh.")" "$(clean_text "Um, okay so we ship.")" "$(clean_text "We ship, um. Then we rest.")" "$(clean_text "We ship, um. then we rest.")"' "$CFG/senti-dictate.sh" 2>/dev/null)"
 [ "$FEL" = "I think, we should ship it on Friday.|Is that the right file?|We should.|Okay so we ship.|We ship. Then we rest.|We ship, then we rest." ] \
   && ok "a filler's ellipsis is a pause; its full stop goes back only at the end or before a capital" || bad "filler punctuation gave: $FEL"
+FEL2="$(WF_VOCAB=0 bash -c 'eval "$(/usr/bin/sed -n "/^clean_text()/,/^}/p" "$0")"; printf "%s|%s" "$(clean_text "We should, uh...")" "$(clean_text "We ship, um. I think so.")"' "$CFG/senti-dictate.sh" 2>/dev/null)"
+[ "$FEL2" = "We should.|We ship, I think so." ] && ok "a filler's ellipsis at the end still ends the sentence; a capital I after a filler is the pronoun" || bad "filler at the end / before I gave: $FEL2"
 # The first letter is raised only when a leading filler or opener was dropped, and only on a plain
 # lower-case word: "iPhone", "macOS" and "eBay" stay as said.
 FCAP="$(WF_VOCAB=0 bash -c 'eval "$(/usr/bin/sed -n "/^clean_text()/,/^}/p" "$0")"; printf "%s|%s|%s|%s|%s|%s|%s" "$(clean_text "iPhone sales were up.")" "$(clean_text "macOS 27 shipped today.")" "$(clean_text "eBay listing is live.")" "$(clean_text "So, iPhone sales were up.")" "$(clean_text "um, so we ship")" "$(WF_LANG=es clean_text "uh, está bien")" "$(clean_text "um, don’t stop")"' "$CFG/senti-dictate.sh" 2>/dev/null)"
@@ -1556,6 +1558,7 @@ if [ -f "$LUA_SRC" ]; then
   CWF="$(/usr/bin/sed -n '/^function wf.commandWith/,/^end/p' "$LUA_SRC")"
   case "$CWF" in *'out = (out or ""):gsub('*) bad "senti.lua trims the Command-mode answer before pasting it" ;;
     *'wf.deliver(out,'*) ok "senti.lua pastes the Command-mode answer untrimmed" ;; *) bad "senti.lua commandWith not found or no longer pastes out" ;; esac
+  case "$CWF" in *'if wf.TERMINALS[frontBundle() or ""] then out = (out:gsub("\n+$", "")) end'*) ok "a Command-mode answer never pastes a trailing newline into a terminal (it would run the line)" ;; *) bad "senti.lua commandWith: no terminal guard for a trailing newline" ;; esac
 else skip "no senti.lua to read: the Command-mode paste trim not checked"; fi
 [ "$EC4" = "an answer whose closing tag was cut" ] && [ "$EP2" = "$EC4" ] && ok "an answer whose closing tag was cut off is kept, not dropped" || bad "unclosed tag: command '$EC4', prompt '$EP2'"
 # The language: only codes whisper knows reach the server ("eng" and "zz" made it exit at start).

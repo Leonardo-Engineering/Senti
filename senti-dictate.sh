@@ -419,9 +419,12 @@ clean_text() {
           # An ellipsis on a filler ("um...") is a pause and goes with it. A single closing mark
           # goes back to the previous word only when the filler ends the text or the next kept
           # word starts a sentence (upper case): "I think, um... we ship" keeps its comma.
-          if ($p !~ /\.\./ && $p =~ /^[,;:]*([.?!])[.?!]*$/ && $out ne "" && $out !~ /[.!?]$/) {
-            my $e = $1; my $j = $i + 1; $j++ while $j <= $#w && $isf->($w[$j]);
-            if ($j > $#w || $w[$j] =~ /^[A-Z]/) { $out =~ s/[,;:]+$//; $out .= $e; }
+          # An ellipsis at the very end still ends the sentence ("We should, uh..." -> "We should.").
+          # A capital "I" (alone, or with an apostrophe after it) is the pronoun, not a new sentence.
+          my $e = ($p =~ /\.\./) ? "." : ($p =~ /^[,;:]*([.?!])[.?!]*$/) ? $1 : undef;
+          if (defined $e && $out ne "" && $out !~ /[.!?]$/) {
+            my $j = $i + 1; $j++ while $j <= $#w && $isf->($w[$j]);
+            if ($j > $#w || ($w[$j] =~ /^[A-Z]/ && $w[$j] !~ /^I(?:[\x27\x{2019}]|\xE2\x80\x99|[.,!?;:]*$)/)) { $out =~ s/[,;:]+$//; $out .= $e; }
           }
           next;
         }

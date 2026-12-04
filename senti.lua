@@ -1540,6 +1540,9 @@ function wf.commandWith(command, turn, prevClip, sel, copied)
       -- Paste the answer as the script printed it: senti-command.sh puts back the selection's
       -- own first-line indentation and trailing newlines, and trimming here dropped them again.
       out = out or ""
+      -- A terminal without bracketed paste (macOS bash 3.2) runs a line that ends in a newline:
+      -- the selection's trailing newline is kept for editors, never pasted into a terminal.
+      if wf.TERMINALS[frontBundle() or ""] then out = (out:gsub("\n+$", "")) end
       if exitCode ~= 0 or not out:find("%S") then
         wf.log("command: AI request failed (exit " .. tostring(exitCode) .. "), selection left unchanged")
         -- Only undo our own Cmd+C. Passing the current count made the guard useless, and a copy
