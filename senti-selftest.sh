@@ -1137,6 +1137,76 @@ done
   && ok "Esc during the tail: nothing is transcribed and no recorder is left" \
   || bad "cancel during the tail: seen=$CTAIL, stop printed '$CSTOP', recorders left $LEFT"
 /usr/bin/grep -q -- '-d -D --buffer 2048' "$CFG/senti-dictate.sh" && ok "the recorder runs without dither, so a muted microphone reads as exact zeros (dead mic, not a quiet room)" || bad "sox records with dither: a muted mic is mistaken for silence"
+# Everything above stops on the first SIGINT: none of it may be trimmed or turned into a tap.
+TRN="$(/usr/bin/grep -c 'stop: trimmed\|no audio at key-up' "$WF_LOG" 2>/dev/null || true)"
+[ "${TRN:-0}" = "0" ] && ok "a recorder that stops on the first SIGINT is never trimmed (the tail and tap runs above)" \
+  || bad "a normal stop was trimmed or turned into a tap ($TRN log lines)"
+echo "── capture: a recorder that ignores the first SIGINT (a quick tap, 6 and 9 Dec 2026) ──"
+# Like the real sox before its handler is up: the first INT does nothing, the second stops it.
+# FAKE_DELAY holds back the first audio block; "stat" answers as if the clip held speech (so a
+# clip that is not cut goes on to transcription); "trim 0 S" keeps the first S seconds.
+FSOX3="$HOME/.cache/senti/fakesox3"
+/bin/cat > "$FSOX3" <<'FAKESOX3'
+#!/usr/bin/perl
+use strict; my @a = @ARGV;
+if (grep { $_ eq "stat" } @a) { my $sz = (-s $a[0]) || 44; printf STDERR "Maximum amplitude:     0.500000\nLength (seconds):      %.6f\n", ($sz - 44) / 32000; exit 0; }
+if (grep { $_ eq "trim" } @a) { my $n = 44 + int($a[-1] * 32000 + 0.5); open(my $i, "<", $a[0]) or exit 1; binmode $i; read($i, my $b, $n);
+  open(my $o, ">", $a[1]) or exit 1; binmode $o; print $o $b; close $o; exit 0; }
+my $f = $a[-1]; my $ints = 0; $SIG{INT} = sub { $ints++; exit 0 if $ints >= 2 };
+open(my $fh, ">", $f) or exit 1; select($fh); $| = 1; print "\0" x 44;
+use Time::HiRes (); my $end = Time::HiRes::time() + ($ENV{FAKE_DELAY} || 0); Time::HiRes::sleep(0.02) while Time::HiRes::time() < $end;
+while (1) { print "\0" x 2048; select(undef, undef, undef, 0.064); }
+FAKESOX3
+/bin/chmod 700 "$FSOX3"
+# a) Key-up before the first audio block: nothing was said, so nothing may be transcribed.
+TAP3="$(WF_SOX="$FSOX3" FAKE_DELAY=0.5 WF_SOUNDS=0 bash "$CFG/senti-dictate.sh" start >/dev/null 2>&1
+        for _i in $(/usr/bin/seq 1 100); do [ -s "$HOME/.cache/senti/capture.wav" ] && break; /bin/sleep 0.02; done
+        WF_SOX="$FSOX3" WF_SOUNDS=0 WF_TAIL_MS=100 WF_URL="http://127.0.0.1:1" bash "$CFG/senti-dictate.sh" stop 2>/dev/null)"
+[ "$TAP3" = "__WF_TAP__" ] && /usr/bin/grep -q 'stop: no audio at key-up' "$WF_LOG" \
+  && ok "a tap whose recorder ignored the first SIGINT is a tap: what it recorded after key-up is not transcribed" \
+  || bad "a tap with a slow-to-stop recorder gave '$TAP3' (it would be transcribed and pasted)"
+# b) Audio at key-up: keep exactly what was recorded while the key was down.
+WF_SOX="$FSOX3" WF_SOUNDS=0 bash "$CFG/senti-dictate.sh" start >/dev/null 2>&1; wait_audio
+T3A="$(/usr/bin/stat -f %z "$HOME/.cache/senti/capture.wav" 2>/dev/null || echo 0)"
+WF_SOX="$FSOX3" WF_SOUNDS=0 WF_TAIL_MS=0 WF_URL="http://127.0.0.1:1" bash "$CFG/senti-dictate.sh" stop >/dev/null 2>&1
+T3B="$(/usr/bin/stat -f %z "$HOME/.cache/senti/capture.wav" 2>/dev/null || echo 0)"
+[ $((T3B - T3A)) -lt 4096 ] && [ $((T3B - T3A)) -gt -4096 ] && /usr/bin/grep -q 'stop: trimmed' "$WF_LOG" \
+  && ok "a slow-to-stop recorder's audio after key-up is trimmed off ($((T3B - T3A)) bytes from the key-up size)" \
+  || bad "audio after key-up kept: $T3A bytes at key-up, $T3B after stop"
+LEFT3=0; PSL="$(/bin/ps -Ao command=)"; case "$PSL" in *"$FSOX3 -d "*) LEFT3=1 ;; esac
+[ "$LEFT3" = 0 ] && ok "the slow-to-stop recorder is gone after stop" || bad "a slow-to-stop recorder is still running"
+# c) start's own orphan sweep must spare the recorder start just launched, even when a quick
+#    key-up's stop has already removed the pidfile (6 Dec 2026: the sweep "reaped" it).
+REAPFN="$(/usr/bin/sed -n '/^is_capture_cmd()/,/^}/p;/^is_capture_pid()/,/^}/p;/^stop_sox()/,/^}/p;/^reap_orphans()/,/^}/p' "$CFG/senti-dictate.sh")"
+WF_SOX="$FSOX" WF_SOUNDS=0 bash "$CFG/senti-dictate.sh" start >/dev/null 2>&1; wait_audio
+RP="$(/bin/cat "$HOME/.cache/senti/sox.pid" 2>/dev/null)"; /bin/rm -f "$HOME/.cache/senti/sox.pid"
+WF_SOX="$FSOX" bash -c '. "$HOME/.config/senti/config.sh"; log() { :; }; eval "$1"; reap_orphans "$2"' _ "$REAPFN" "$RP" 2>/dev/null
+RA1=0; /bin/kill -0 "$RP" 2>/dev/null && RA1=1
+WF_SOX="$FSOX" bash -c '. "$HOME/.config/senti/config.sh"; log() { :; }; eval "$1"; reap_orphans' _ "$REAPFN" 2>/dev/null
+RA2=0; /bin/kill -0 "$RP" 2>/dev/null && RA2=1
+[ -n "$RP" ] && [ "$RA1" = 1 ] && [ "$RA2" = 0 ] \
+  && ok "the orphan sweep spares the pid it is given and still reaps a real orphan" \
+  || bad "orphan sweep: pid '$RP', alive after the spared sweep $RA1 (want 1), after the plain sweep $RA2 (want 0)"
+/usr/bin/grep -q 'reap_orphans "\$spid"' "$CFG/senti-dictate.sh" && ok "start's sweep is told which recorder it just launched" \
+  || bad "start's orphan sweep is not given the new recorder's pid"
+# d) A hold that starts while the last stop is inside its tail: the old stop must leave the new
+#    recorder alone (Esc on a working turn does not remove the pidfile).
+NEWOK=0
+for _try in 1 2 3; do
+  WF_SOX="$FSOX" WF_SOUNDS=0 bash "$CFG/senti-dictate.sh" start >/dev/null 2>&1; wait_audio
+  ( WF_SOX="$FSOX" WF_SOUNDS=0 WF_TAIL_MS=500 WF_URL="http://127.0.0.1:1" bash "$CFG/senti-dictate.sh" stop >/dev/null 2>&1 ) &
+  for _i in $(/usr/bin/seq 1 100); do PSNOW="$(/bin/ps -Ao command=)"; case "$PSNOW" in *"sleep 0.500"*) break ;; esac; /bin/sleep 0.02; done
+  WF_SOX="$FSOX" WF_SOUNDS=0 bash "$CFG/senti-dictate.sh" start >/dev/null 2>&1
+  NP="$(/bin/cat "$HOME/.cache/senti/sox.pid" 2>/dev/null)"; wait
+  if /usr/bin/grep -q 'stop: a new recording started during the tail' "$WF_LOG"; then
+    /bin/kill -0 "$NP" 2>/dev/null && NEWOK=1
+    WF_SOX="$FSOX" WF_SOUNDS=0 bash "$CFG/senti-dictate.sh" cancel >/dev/null 2>&1; break
+  fi
+  WF_SOX="$FSOX" WF_SOUNDS=0 bash "$CFG/senti-dictate.sh" cancel >/dev/null 2>&1
+done
+[ "$NEWOK" = 1 ] && ok "a stop still in its tail leaves a newer recording running" \
+  || bad "the old stop ended a recording started during its tail (or the case was not reached)"
+/bin/rm -f "$FSOX3"
 /bin/rm -f "$FSOX" "$HOME/.cache/senti/capture.wav"
 if [ "$CI" = 1 ]; then
   { /usr/bin/grep -q 'function wf.deliver' "$SRC/senti.lua" && /usr/bin/grep -q 'function wf.pasteVerdict' "$SRC/senti.lua" \
@@ -1153,6 +1223,10 @@ fi
 echo "── audit of 15 Nov 2026: regressions ──"
 PV2="$(WF_AI_PROVIDER=anthropic WF_TEXT_MODEL=claude-sonnet-5-5 bash -c 'source "$HOME/.config/senti/config.sh"; source "$HOME/.config/senti/senti-key.sh"; senti_ai_resolve vision; printf "%s %s" "$SENTI_R_PROVIDER" "$SENTI_R_MODEL"')"
 [ "$PV2" = "anthropic claude-sonnet-5-5" ] && ok "a pinned provider plus a pinned text model sends screenshots to that model, not the provider's default" || bad "provider+model pin, vision resolved to '$PV2'"
+printf 'WF_MODEL="$WF_MODEL_FAST"\n' > "$CFG/config.local.sh"
+LU="$(bash -c 'set -u; . "$0/config.sh" || exit 1; case $- in *u*) printf "on|%s" "$WF_MODEL" ;; *) printf "off" ;; esac' "$CFG" 2>/dev/null)"; /bin/rm -f "$CFG/config.local.sh"
+case "$LU" in on\|*fast*|on\|*base*) ok "a config.local.sh line that uses another setting (WF_MODEL=\"\$WF_MODEL_FAST\") loads under set -u, and set -u stays on" ;;
+  *) bad "config.local.sh with a \$VAR reference under set -u gave '$LU'" ;; esac
 printf 'WF_LANG=pt-BR\n' > "$CFG/config.local.sh"
 LV="$(bash -c 'unset WF_LANG; . "$0/config.sh"; printf %s "$WF_LANG"' "$CFG")"; /bin/rm -f "$CFG/config.local.sh"
 [ "$LV" = "en" ] && ok "a language whisper does not know in config.local.sh falls back to English (the server would not start with it)" || bad "config.local.sh WF_LANG=pt-BR gave '$LV'"
@@ -1592,6 +1666,13 @@ printf 'plain text' > "$EA/sel-plain.txt"; printf 'Plain text.' > "$EA/want-plai
 HOME="$EA" FAKE_OUT="<r>Plain text.</r>" SENTI_IN="fix it" bash "$EA/.config/senti/senti-command.sh" "" "$EA/sel-plain.txt" > "$EA/out-plain.txt" 2>/dev/null
 cmp -s "$EA/want-plain.txt" "$EA/out-plain.txt" && ok "a selection with no indentation and no trailing newline gets the answer unchanged" \
   || bad "a plain selection's answer was changed: $(/usr/bin/od -c "$EA/out-plain.txt" | head -2 | tr -s ' ')"
+# gsub returns (text, count): passed straight to wf.insert, the count became `exact` and the
+# screenshot path lost its trailing space (15 Nov to 9 Dec 2026).
+if [ -f "$LUA_SRC" ]; then
+  /usr/bin/grep -nE 'wf\.insert\(\(.*\):gsub\(' "$LUA_SRC" >/dev/null \
+    && bad "senti.lua passes a bare gsub result to wf.insert (its count turns off the trailing space)" \
+    || ok "no wf.insert call takes a bare gsub result (the screenshot path keeps its trailing space)"
+fi
 # senti.lua must paste what the script printed: a trim in the callback dropped the newline again.
 if [ -f "$LUA_SRC" ]; then
   CWF="$(/usr/bin/sed -n '/^function wf.commandWith/,/^end/p' "$LUA_SRC")"

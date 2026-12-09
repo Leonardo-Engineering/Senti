@@ -50,10 +50,15 @@ is_recording() {
 # forever, into a capture.wav the sweep has already unlinked (2026-10-17: three such
 # orphans, 8 days old, ~35 GB of disk du can't see, mic held open). A second INT lands
 # after the handler is up and still finalizes cleanly; KILL is only for a sox that is stuck.
+# SOX_RETRIED=1 afterwards when the first INT was ignored: sox then went on recording after the
+# key came up, and stop() trims that part off (a tap pasted text nobody said, 6 and 9 Dec 2026).
+SOX_RETRIED=0
 stop_sox() {
   local pid="$1" try
+  SOX_RETRIED=0
   [ -n "$pid" ] || return 0
   for try in 1 2; do
+    [ "$try" = 2 ] && SOX_RETRIED=1
     kill -INT "$pid" 2>/dev/null || return 0
     # Poll fast (20ms) so we proceed the instant sox finalizes the WAV header.
     for _ in $(seq 1 40); do
@@ -73,8 +78,8 @@ stop_sox() {
 # characters is safe, and the paths go in through ENVIRON, which (unlike awk -v) does not
 # rewrite backslashes. Same rule as is_capture_cmd: "$WF_SOX -d " and, after it, the WAV
 # path at the very end of the command line.
-reap_orphans() {
-  local p
+reap_orphans() {   # reap_orphans [pid to spare]
+  local p spare="${1:-}"
   for p in $(ps -ww -U "$(id -u)" -o pid=,command= 2>/dev/null \
              | PAT="$WF_SOX -d " TAIL="$WF_AUDIO" /usr/bin/awk '{
                  pid = $1; cmd = $0; sub(/^[ \t]*[0-9]+[ \t]+/, "", cmd)
@@ -82,7 +87,10 @@ reap_orphans() {
                  i = index(cmd, pat); ts = length(cmd) - length(tail) + 1
                  if (i > 0 && ts >= i + length(pat) && substr(cmd, ts) == tail) print pid }'); do
     # Re-read the pidfile at kill time: the sweep runs after the new recorder started, and a
-    # quick re-press may have started another one since.
+    # quick re-press may have started another one since. The pidfile alone is not enough: on a
+    # quick tap, key-up's stop removes it before this sweep runs, and the sweep then "reaped" the
+    # very recorder its start had just launched (6 Dec 2026). start() passes that pid to spare.
+    [ -n "$spare" ] && [ "$p" = "$spare" ] && continue
     [ "$p" = "$(cat "$WF_PIDFILE" 2>/dev/null)" ] && continue
     log "reaping orphaned sox (pid $p)"
     stop_sox "$p"
@@ -107,13 +115,14 @@ start() {
   # (peak 0.000031), which the silence gate read as a quiet room instead of a dead microphone
   # (measured 15 Nov 2026), so "no audio captured" was reported as plain silence.
   "$WF_SOX" -d -D --buffer 2048 -q -r 16000 -c 1 -b 16 -e signed-integer "$WF_AUDIO" >/dev/null 2>>"$WF_LOG" &
-  echo $! >"$WF_PIDFILE"
-  log "recording started (pid $!)"
+  local spid=$!
+  echo "$spid" >"$WF_PIDFILE"
+  log "recording started (pid $spid)"
   # The orphan sweep runs AFTER the recorder is up, detached: it used to run first and held
   # back the start of recording by 0.15 to 0.30 s (b2 F1), so the first words after the HUD
   # appeared were never in the WAV. Its output is detached from this script's stdout for the
   # same reason as cue(): hs.task waits for EOF on that pipe.
-  { reap_orphans; } >/dev/null 2>&1 &
+  { reap_orphans "$spid"; } >/dev/null 2>&1 &
 }
 
 # Interrupt sox with SIGINT so it rewrites the WAV header, then wait for the file to settle.
@@ -489,22 +498,29 @@ stop() {
   # (stdout too: senti.lua waits for EOF on this script's stdout).
   # A short tail: people let go of the key while the last word is still leaving their mouth.
   # WF_TAIL_MS (default 100, 0 turns it off) keeps recording that long after key-up. Not for a
-  # brushed key: a clip under half a second at key-up gets no tail, so a tap stays a tap. If the
-  # turn is cancelled during the tail (Esc removes the pidfile), stop here and transcribe nothing.
-  local tail_ms="${WF_TAIL_MS:-100}" sz
+  # brushed key: a clip under half a second at key-up gets no tail, so a tap stays a tap.
+  # If `cancel` ran during the tail (it removes the pidfile), stop here and transcribe nothing.
+  # Esc on a working turn does NOT remove it (senti.lua abandons the turn without `cancel`), so a
+  # hold started inside the tail leaves its own pid in the file: then stop nothing, or this old
+  # stop would end the new recording.
+  local tail_ms="${WF_TAIL_MS:-100}" tail_used=0 sz_up pid0 pid1
   case "$tail_ms" in ''|*[!0-9]*) tail_ms=0 ;; esac
   [ "$tail_ms" -gt 500 ] && tail_ms=500
+  # The clip as it stood at key-up: decides the tail, and trims what a slow-to-stop sox records
+  # after it (see below). printf is the builtin. Measured cost of the default 100 ms tail: about
+  # 135 ms per dictation, key-up to text (bench-dictate, 15 Nov 2026).
+  sz_up="$(/usr/bin/stat -f %z "$WF_AUDIO" 2>/dev/null || echo 0)"
+  case "$sz_up" in ''|*[!0-9]*) sz_up=0 ;; esac
   # Kept cheap: the pidfile test stands in for is_recording (a ps spawn; finish_recording
-  # checks the process itself right after), and printf is the builtin. Measured cost of the
-  # default 100 ms tail: about 135 ms per dictation, key-up to text (bench-dictate, 15 Nov 2026).
-  if [ "$tail_ms" -gt 0 ] && [ -s "$WF_PIDFILE" ]; then
-    sz="$(/usr/bin/stat -f %z "$WF_AUDIO" 2>/dev/null || echo 0)"
-    if [ "${sz:-0}" -ge 16044 ]; then                     # 44-byte header + 0.5 s of 16 kHz 16-bit mono
-      local tsec; printf -v tsec '0.%03d' "$tail_ms"
-      /bin/sleep "$tsec"
-      if [ ! -s "$WF_PIDFILE" ]; then log "stop: cancelled during the tail"; return 0; fi
-      log "stop: tail $tail_ms ms"
-    fi
+  # checks the process itself right after).
+  if [ "$tail_ms" -gt 0 ] && [ -s "$WF_PIDFILE" ] && [ "$sz_up" -ge 16044 ]; then   # 44-byte header + 0.5 s of 16 kHz 16-bit mono
+    pid0="$(cat "$WF_PIDFILE" 2>/dev/null)"
+    local tsec; printf -v tsec '0.%03d' "$tail_ms"
+    /bin/sleep "$tsec"
+    pid1="$(cat "$WF_PIDFILE" 2>/dev/null)"
+    if [ -z "$pid1" ]; then log "stop: cancelled during the tail"; return 0; fi
+    if [ "$pid1" != "$pid0" ]; then log "stop: a new recording started during the tail; left it alone"; return 0; fi
+    log "stop: tail $tail_ms ms"; tail_used="$tail_ms"
   fi
   # Nothing to stop usually means key-up beat key-down: senti.lua spawned start first, and it has
   # not written its pidfile yet. Wait up to half a second for it and stop that recorder. (The
@@ -513,6 +529,29 @@ stop() {
     local w=0
     while [ "$w" -lt 25 ] && [ ! -s "$WF_PIDFILE" ]; do /bin/sleep 0.02; w=$((w + 1)); done
     finish_recording || { { /bin/sleep 1; reap_orphans; } >/dev/null 2>&1 & }
+  fi
+  # A sox that ignored the first INT (it had not installed its handler yet: a quick tap) went on
+  # recording for up to 1.6 s after key-up, and that audio was transcribed and pasted: 2 of 6
+  # quick taps in real use, 6 and 9 Dec 2026. Keep only what was recorded while the key was down
+  # (plus the tail). Only on that path: on-disk size lags the microphone by a buffer, so a rule
+  # on size alone could cut the last word of a normal dictation.
+  if [ "$SOX_RETRIED" = 1 ]; then
+    if [ "$sz_up" -le 44 ]; then
+      log "stop: no audio at key-up and the recorder ran on; a tap"
+      cue "$WF_SOUND_STOP"; echo "__WF_TAP__"; return 0
+    fi
+    local sz_end keep
+    sz_end="$(/usr/bin/stat -f %z "$WF_AUDIO" 2>/dev/null || echo 0)"
+    keep=$(( sz_up + tail_used * 32 ))                    # 32 bytes per ms at 16 kHz 16-bit mono
+    if [ "${sz_end:-0}" -gt $(( keep + 8000 )) ]; then    # more than 0.25 s past key-up + tail
+      local secs; secs="$(/usr/bin/awk -v b="$keep" 'BEGIN { printf "%.3f", (b - 44) / 32000 }')"
+      if "$WF_SOX" "$WF_AUDIO" "$WF_RUN/capture-trim.wav" trim 0 "$secs" 2>>"$WF_LOG" \
+         && /bin/mv -f "$WF_RUN/capture-trim.wav" "$WF_AUDIO"; then
+        log "stop: trimmed $(( (sz_end - keep) / 32 )) ms recorded after key-up"
+      else
+        /bin/rm -f "$WF_RUN/capture-trim.wav"; log "stop: could not trim the audio after key-up"
+      fi
+    fi
   fi
   cue "$WF_SOUND_STOP"
   local text; text="$(transcribe)"

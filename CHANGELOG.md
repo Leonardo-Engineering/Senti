@@ -33,6 +33,20 @@ All notable changes to Senti. Dates are in US Eastern time.
   hotkeys, the engine restart and the log are under Troubleshooting). Notices that name a menu item use the
   new names.
 
+### Fixed
+
+- A quick tap no longer pastes text. sox ignores the first stop signal until it is fully started, so on a
+  tap it went on recording for up to 1.6 s after the key came up, and that audio was transcribed, sent and
+  pasted (seen twice in real use). Senti now keeps only what was recorded while the key was down, plus the
+  tail, and a tap with no audio at key-up is a tap.
+- The recorder sweep that runs at the start of a recording no longer stops the recorder that start just
+  launched.
+- Prompt mode with a screenshot (and Context) pasted its result without the trailing space the other modes
+  add (since 1.1.0).
+- A recording started while the previous one was still in its 100 ms tail could be ended by the old stop.
+- A setting in `config.local.sh` that uses another setting (`WF_MODEL="$WF_MODEL_FAST"`) stopped every
+  script with "unbound variable", and the speech server restarted forever.
+
 ## [1.4.1] 2026-12-04
 
 ### Added

@@ -31,7 +31,15 @@ WF_CONFIG_VERSION=10
 # Your own settings live in config.local.sh (install.sh never overwrites it). It is read here,
 # before the defaults below (most are VAR="${VAR:-default}", so yours win), and once more at
 # the end of this file for the few values set outright.
-[ -f "$HOME/.config/senti/config.local.sh" ] && . "$HOME/.config/senti/config.local.sh"
+# Read with `set -u` off: every caller runs set -u, and at this point none of the defaults exist
+# yet, so a line like WF_MODEL="$WF_MODEL_FAST" stopped every script with "unbound variable"
+# (and launchd restarted the speech server forever). wf_read_local restores the caller's -u.
+wf_read_local() {
+  [ -f "$HOME/.config/senti/config.local.sh" ] || return 0
+  case $- in *u*) set +u; . "$HOME/.config/senti/config.local.sh"; set -u ;;
+             *)   . "$HOME/.config/senti/config.local.sh" ;; esac
+}
+wf_read_local
 
 # --- Language ---
 # "en", another Whisper language code ("es", "fr", "de", ...) or "auto" to detect it per clip
@@ -258,7 +266,7 @@ WF_SOUND_STOP="${WF_SOUND_STOP:-/System/Library/Sounds/Pop.aiff}"
 WF_TAIL_MS="${WF_TAIL_MS:-100}"
 
 # Second read of your settings (see the top of this file).
-[ -f "$HOME/.config/senti/config.local.sh" ] && . "$HOME/.config/senti/config.local.sh"
+wf_read_local
 # The language is checked again: this second read put back whatever the file says, and a value
 # whisper does not know ("pt-BR", "english") makes the speech server exit at start, forever.
 wf_lang_ok "${WF_LANG:-}" || WF_LANG="en"   # an empty value too
