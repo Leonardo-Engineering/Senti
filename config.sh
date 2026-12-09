@@ -173,7 +173,7 @@ WF_EFFORT="${WF_EFFORT:-none}"
 # The judge (eval harness / pairwise compare) does comparative reasoning — pay for depth there.
 WF_JUDGE_EFFORT="${WF_JUDGE_EFFORT:-low}"
 # Vision (Prompt with a screenshot, and Context). At low the model thinks: on the owner's real screenshot
-# prompts (4-9 Dec 2026, 63 calls) a median 194 reasoning tokens (quartiles 83 and 312), not "~45 output
+# prompts (4-9 Dec 2026, 55 calls) a median 235 reasoning tokens (quartiles 146 and 326), not "~45 output
 # tokens either way" as this comment said before. none was measured for Prompt with a screenshot on 9 Dec
 # 2026 (eval/runs/prereg.md): about 1 s faster (median 1.74 s against 2.77 s, 20 alternated calls on a
 # calibrated terminal screenshot), but it lost a corrected value in both samples of one held-back case where
