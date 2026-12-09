@@ -367,9 +367,10 @@ What this shows, and what it does not:
 |---|---|---|
 | Hold **right ⌥** | **Dictate** | Types exactly what you say. Fully local. |
 | Hold **right ⌘** | **Prompt** | Turns a rough spoken idea into a clean prompt that keeps what you said and is told to add nothing. Adds a screenshot when that setting is on and Hammerspoon has Screen Recording permission; otherwise text only. |
-| Hold **Fn** | **Command** | Transforms the text you selected by voice ("make this a bullet list", "fix the grammar"). Sends your words and the selection. With no selection there is nothing to edit, so it writes a prompt from what you said, exactly as right ⌘ does. |
+| Hold **Fn** | **Dictate** | The same as right ⌥: types exactly what you say, fully local. Until December 2026 Fn was Command; the line `fn_command=1` in `~/.config/senti/ui.pref` brings that back (then reload Hammerspoon). |
+| **⌃⌥C** | **Command** | Transforms the text you selected by voice ("make this a bullet list", "fix the grammar"). Press it, speak, and press it again. Sends your words and the selection. With no selection there is nothing to edit, so it writes a prompt from what you said, exactly as right ⌘ does. |
 | **⌃⌥V** | **Context** | Takes a screenshot plus your instruction, then drafts a reply, edit or answer at the cursor. Press it, speak, and press it again to stop. |
-| `⌃⌥D` / `⌃⌥P` / `⌃⌥C` | Toggles | Hands-free versions of Dictate, Prompt and Command. |
+| `⌃⌥D` / `⌃⌥P` | Toggles | Hands-free versions of Dictate and Prompt. |
 | `⌃⌥L` | **Paste last** | Pastes the last result again. Senti keeps it in memory for 5 minutes, never on disk, and forgets it when the screen locks. |
 
 A small pill at the bottom of the screen shows your live microphone level while you speak, then

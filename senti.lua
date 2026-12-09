@@ -66,7 +66,8 @@ if not hs.fs.attributes(wf.AUTH) then wf.micOK = true end
 wf.TRAILING_SPACE = true   -- add a space after inserted text
 wf.HOLD_VERBATIM  = 61     -- keycode: Right Option (⌥)  → hold to dictate
 wf.HOLD_PROMPT    = 54     -- keycode: Right Command (⌘) → hold to dictate+optimize
-wf.HOLD_COMMAND   = 63     -- keycode: Fn / 🌐 (globe) key → hold to command selected text
+wf.HOLD_FN        = 63     -- keycode: Fn / 🌐 (globe) key → hold to dictate, like right ⌥ (ui.pref
+                            -- fn_command=1: Command, as it was until December 2026)
 local TOGGLE_VERBATIM = {{"ctrl","alt"}, "d"}
 local TOGGLE_PROMPT   = {{"ctrl","alt"}, "p"}
 local TOGGLE_COMMAND  = {{"ctrl","alt"}, "c"}
@@ -519,13 +520,15 @@ end
 
 -- ~/.config/senti/ui.pref: strict key=value lines, never sourced or executed.
 function wf.parseUIPref(text)
-  local p = { prompt_screen = true, panel_seen = false, mute_recording = false, voicecheck_seen = false }
+  local p = { prompt_screen = true, panel_seen = false, mute_recording = false, voicecheck_seen = false,
+              fn_command = false }
   for line in (type(text) == "string" and text or ""):gmatch("[^\n]+") do
     local k, v = line:match("^%s*([%w_]+)%s*=%s*([01])%s*$")
     if k == "prompt_screen" then p.prompt_screen = (v == "1")
     elseif k == "panel_seen" then p.panel_seen = (v == "1")
     elseif k == "mute_recording" then p.mute_recording = (v == "1")
-    elseif k == "voicecheck_seen" then p.voicecheck_seen = (v == "1") end
+    elseif k == "voicecheck_seen" then p.voicecheck_seen = (v == "1")
+    elseif k == "fn_command" then p.fn_command = (v == "1") end
   end
   return p
 end
@@ -533,7 +536,8 @@ function wf.serializeUIPref(p)
   return "prompt_screen=" .. (p.prompt_screen and "1" or "0") .. "\n" ..
          "panel_seen=" .. (p.panel_seen and "1" or "0") .. "\n" ..
          "mute_recording=" .. (p.mute_recording and "1" or "0") .. "\n" ..
-         "voicecheck_seen=" .. (p.voicecheck_seen and "1" or "0") .. "\n"
+         "voicecheck_seen=" .. (p.voicecheck_seen and "1" or "0") .. "\n" ..
+         "fn_command=" .. (p.fn_command and "1" or "0") .. "\n"
 end
 -- Snippets (~/.config/senti/snippets.txt): "what you say | what Senti types". Only a WHOLE
 -- dictation that is exactly the phrase expands (compared without case or outer punctuation),
@@ -3056,10 +3060,12 @@ end
 
 -- Keyboard Shortcuts: a reference card, one sentence per gesture.
 local function shortcutsMenu()
+  local fnCmd = wf.prefs and wf.prefs.fn_command
   return {
-    { title = "Hold Right ⌥ to Dictate", disabled = true },
+    { title = fnCmd and "Hold Right ⌥ to Dictate" or "Hold Right ⌥ or Fn to Dictate", disabled = true },
     { title = "Hold Right ⌘ to Write a Prompt", disabled = true },
-    { title = "Hold Fn to Edit Selected Text", disabled = true, tooltip = "With nothing selected, Fn writes a prompt, like right ⌘." },
+    fnCmd and { title = "Hold Fn to Edit Selected Text", disabled = true, tooltip = "With nothing selected, Fn writes a prompt, like right ⌘." }
+          or  { title = "Press ⌃⌥C to Edit Selected Text", disabled = true, tooltip = "Select text, press ⌃⌥C, say the change, press ⌃⌥C again. With nothing selected it writes a prompt, like right ⌘." },
     { title = "-" },
     { title = "Press ⌃⌥D, ⌃⌥P or ⌃⌥C to Go Hands-Free", disabled = true, tooltip = "The same three modes without holding a key. Press again to stop." },
     { title = "Press ⌃⌥V to Reply Using the Screen", disabled = true },
@@ -3219,9 +3225,12 @@ function wf.armTap()
         elseif flags.cmd == true and wf.held == nil and wf.state == "working" then wf.busyPress()
         elseif flags.cmd ~= true then wf.busyCancel()
         end
-      elseif code == wf.HOLD_COMMAND then
+      elseif code == wf.HOLD_FN then
         if flags.fn == true and wf.held == nil and wf.state == "idle" then
-          wf.held = code; wf.heldAt = hs.timer.secondsSinceEpoch(); wf.log("tap: Fn down"); wf.snapAndCapture("command")
+          -- Fn dictates, fully local, like right ⌥ (owner, 9 Dec 2026: every Fn turn since 4 Dec had
+          -- sent speech and a screenshot to the AI provider). ui.pref fn_command=1 restores Command.
+          wf.held = code; wf.heldAt = hs.timer.secondsSinceEpoch(); wf.log("tap: Fn down")
+          if wf.prefs and wf.prefs.fn_command then wf.snapAndCapture("command") else wf.beginCapture("verbatim") end
         elseif flags.fn == true and wf.held == nil and wf.state == "working" then wf.busyPress()
         elseif flags.fn ~= true then wf.busyCancel()
         end
