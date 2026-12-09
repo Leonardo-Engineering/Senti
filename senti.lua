@@ -41,6 +41,21 @@ wf.AUTH    = wf.HOME .. "/.config/senti/senti-mic-auth"  -- AVFoundation mic-per
 wf.MODELSH = wf.HOME .. "/.config/senti/senti-model.sh"
 wf.LOG     = wf.HOME .. "/Library/Logs/senti.log"
 wf.BASH    = "/bin/bash"
+wf.VCSH    = wf.HOME .. "/.config/senti/senti-voicecheck.sh"  -- the voice check engine
+wf.VCDIR   = wf.HOME .. "/.cache/senti/voicecheck"            -- its takes, only while the window is open
+-- A fresh install: no ui.pref yet AND no line this file ever wrote in senti.log. ui.pref alone is not
+-- enough (it is written only by a menu toggle or the key-panel first run, so an upgrade with a key
+-- may have none), and the scripts log too, but only senti.lua writes "[hs] ". Read before this
+-- load's first log line.
+function wf.isFreshInstall(prefExists, logHead)
+  return not prefExists and not (type(logHead) == "string" and logHead:find("[hs] ", 1, true))
+end
+do
+  local pf = io.open(wf.UIPREF); if pf then pf:close() end
+  local lf, head = io.open(wf.LOG), nil
+  if lf then head = lf:read(65536); lf:close() end
+  wf.freshInstall = wf.isFreshInstall(pf ~= nil, head)
+end
 wf.micOK   = false   -- cached once macOS authorizes the mic
 -- Without the helper (swiftc missing or its build failed at install) the probe can never
 -- answer and hold-to-talk did nothing at all. Record anyway: a denied mic still shows up
@@ -356,6 +371,57 @@ function wf.validateBridge(body)
   return m
 end
 
+-- The voice check window has its own message set, so neither page can send the other's messages.
+-- The page sends take ids, typed names and the names to keep, nothing else: Lua builds the
+-- sentences, clips and fixes from its own state. Names follow senti-voicecheck.sh's NAME_OK (a
+-- letter or digit first, then letters, digits, space . ' -, at most 40 characters) and at most 4
+-- words; Lua is stricter on spacing (no leading, trailing or double spaces).
+function wf.vcValidId(id)
+  if type(id) ~= "string" then return false end
+  if id == "r1" or id == "r2" or id == "q1" then return true end
+  local n = id:match("^n(%d%d?)[ab]$")
+  n = tonumber(n)
+  return n ~= nil and n >= 1 and n <= 10 and tostring(n) == id:match("^n(%d%d?)")
+end
+function wf.vcValidName(n)
+  if type(n) ~= "string" or #n < 1 or #n > 40 then return false end
+  if not n:match("^[%w][%w .'%-]*$") or n:find("  ", 1, true) or n:match("%s$") then return false end
+  local words = 0
+  for _ in n:gmatch("%S+") do words = words + 1 end
+  return words <= 4
+end
+local function vcNameList(t)   -- 0 to 10 valid names, no repeats (case-insensitive), a plain array
+  if type(t) ~= "table" then return nil end
+  local out, seen, n = {}, {}, 0
+  for _ in pairs(t) do n = n + 1 end
+  if n > 10 or n ~= #t then return nil end
+  for i = 1, n do
+    local v = t[i]
+    if not wf.vcValidName(v) or seen[v:lower()] then return nil end
+    seen[v:lower()] = true; out[i] = v
+  end
+  return out
+end
+local VC_BRIDGE = { vc_ready = {}, vc_begin = {}, vc_start = { id = true }, vc_stop = { id = true },
+                    vc_next = {}, vc_names = { names = true }, vc_save = { names = true }, vc_nosave = {},
+                    vc_mic = {}, vc_close = {} }
+function wf.validateVC(body)
+  if type(body) ~= "table" or type(body.type) ~= "string" then return nil, "not a message" end
+  local spec = VC_BRIDGE[body.type]
+  if not spec then return nil, "unknown type" end
+  local m = { type = body.type }
+  if spec.id then
+    if not wf.vcValidId(body.id) then return nil, "bad take id" end
+    m.id = body.id
+  end
+  if spec.names then
+    local l = vcNameList(body.names)
+    if not l then return nil, "bad names" end
+    m.names = l
+  end
+  return m
+end
+
 -- "Written for": the destination family the last Prompt turn was tailored to, from the
 -- note name senti-ai.sh records in last-request.json (prompts/models/<family>.md).
 local FAMILY = { openai = "OpenAI models (ChatGPT, Codex)", anthropic = "Claude",
@@ -453,19 +519,21 @@ end
 
 -- ~/.config/senti/ui.pref: strict key=value lines, never sourced or executed.
 function wf.parseUIPref(text)
-  local p = { prompt_screen = true, panel_seen = false, mute_recording = false }
+  local p = { prompt_screen = true, panel_seen = false, mute_recording = false, voicecheck_seen = false }
   for line in (type(text) == "string" and text or ""):gmatch("[^\n]+") do
     local k, v = line:match("^%s*([%w_]+)%s*=%s*([01])%s*$")
     if k == "prompt_screen" then p.prompt_screen = (v == "1")
     elseif k == "panel_seen" then p.panel_seen = (v == "1")
-    elseif k == "mute_recording" then p.mute_recording = (v == "1") end
+    elseif k == "mute_recording" then p.mute_recording = (v == "1")
+    elseif k == "voicecheck_seen" then p.voicecheck_seen = (v == "1") end
   end
   return p
 end
 function wf.serializeUIPref(p)
   return "prompt_screen=" .. (p.prompt_screen and "1" or "0") .. "\n" ..
          "panel_seen=" .. (p.panel_seen and "1" or "0") .. "\n" ..
-         "mute_recording=" .. (p.mute_recording and "1" or "0") .. "\n"
+         "mute_recording=" .. (p.mute_recording and "1" or "0") .. "\n" ..
+         "voicecheck_seen=" .. (p.voicecheck_seen and "1" or "0") .. "\n"
 end
 -- Snippets (~/.config/senti/snippets.txt): "what you say | what Senti types". Only a WHOLE
 -- dictation that is exactly the phrase expands (compared without case or outer punctuation),
@@ -1582,9 +1650,13 @@ wf.CACHE = wf.HOME .. "/.cache/senti"
 -- "ctx-*" are the prefetched prompt-context files (vault digest + session transcript,
 -- written at key-down by senti-lib.sh). They're turn artefacts like the rest — the
 -- self-test asserts this pattern still covers them.
+-- "voicecheck" is the voice check's folder of takes (raw audio of the user reading and naming
+-- things). It is a folder, so os.remove cannot delete it: the engine's `clear` does, and only while
+-- no voice check window is open (the takes are in use until it closes).
 function wf.sweepSensitive(name)
   return name:match("%.wav$") or name:match("%.png$") or name:match("%.jpg$")
       or name:match("%.jpeg$") or name == "selection.txt" or name:match("^ctx%-")
+      or name == "voicecheck"
 end
 function wf.sweepCache()
   if wf.state == "recording" then return end   -- capture.wav is in use
@@ -1592,7 +1664,9 @@ function wf.sweepCache()
   local ok, iter, dObj = pcall(hs.fs.dir, wf.CACHE)
   if ok and iter then
     for entry in iter, dObj do
-      if entry ~= "." and entry ~= ".." and wf.sweepSensitive(entry) then
+      if entry == "voicecheck" then
+        if not (wf.vc and wf.vc.view) and wf.vcClear then wf.vcClear("sweep") end
+      elseif entry ~= "." and entry ~= ".." and wf.sweepSensitive(entry) then
         if os.remove(wf.CACHE .. "/" .. entry) then n = n + 1 end
       end
     end
@@ -1893,7 +1967,7 @@ local function lockedPolicy(slot)
   end
 end
 
-function wf.lockedWebview(slot, w, h, title, html, onMessage, onLoad, onFail)
+function wf.lockedWebview(slot, w, h, title, html, onMessage, onLoad, onFail, onClose)
   local scr = hs.screen.mainScreen():frame()
   h = math.min(h, scr.h - 40)
   local rect = { x = scr.x + (scr.w - w) / 2, y = scr.y + (scr.h - h) / 2, w = w, h = h }
@@ -1927,7 +2001,10 @@ function wf.lockedWebview(slot, w, h, title, html, onMessage, onLoad, onFail)
     end
   end)
   v:windowCallback(function(action)
-    if action == "closing" then slot.view, slot.uc, slot.loaded = nil, nil, false end
+    if action == "closing" then
+      slot.view, slot.uc, slot.loaded = nil, nil, false
+      if onClose then local ok, err = pcall(onClose); if not ok then wf.log("webview: close handler error " .. tostring(err)) end end
+    end
   end)
   v:html(html)
   v:show()
@@ -1954,6 +2031,394 @@ function wf.openPanel(focus)
     function() wf.panelRefresh(wf.panel.focus) end,
     function() wf.promptKeyDialog(wf.panel.focus) end)
   wf.refreshKeys()
+end
+
+-- ── Voice check (first run, and the menu) ──────────────────────────────
+-- A window that records short takes through senti-voicecheck.sh (Senti's own dictation path,
+-- whisper, English), shows what Senti heard, tests the user's names on those same recordings and
+-- saves only what the user keeps. The takes live in ~/.cache/senti/voicecheck while the window is
+-- open; closing it at any point stops a take and runs the engine's `clear`. Lua owns the flow: the
+-- page sends take ids, typed names and the names to keep (wf.validateVC); Lua builds the sentences,
+-- clips and fixes itself. Speech and names reach the engine in SENTI_IN, never argv, through a
+-- runner whose environment holds nothing else (wf.runScript would add the last window's title).
+-- The log gets take ids and counts, never a name or a transcript.
+wf.vc = wf.vc or {}
+wf.vcQ = wf.vcQ or {}
+local VC_W, VC_H = 640, 620
+local VC_CAP = 40          -- seconds; the engine has the same cap, this one also ends the take in the UI
+local VC_STEP_TAKE = { read1 = "r1", read2 = "r2", question = "q1" }
+local VC_STATUS = { heard = true, fix = true, hint = true, ["not-helped"] = true, ["no-room"] = true,
+                    ["no-take"] = true, dropped = true, ["not-checked"] = true, spelling = true }
+
+function wf.vcTaking() return wf.vc.take ~= nil end
+-- A hotkey dictation while a take is recording would share the microphone and the whisper server
+-- with it: refuse it and say why.
+function wf.vcRefuse()
+  if not wf.vc.take then return false end
+  wf.log("voicecheck: hotkey refused while take " .. tostring(wf.vc.take) .. " is recording")
+  wf.notify("The voice check is recording.\nStop that take first, then dictate.", 3)
+  return true
+end
+
+-- Text from the engine, trimmed to `max` bytes without splitting a UTF-8 character.
+local function vcText(v, max)
+  if type(v) ~= "string" then return nil end
+  v = v:gsub("[%c]", " "):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+  if #v > max then v = v:sub(1, max):gsub("[\xC0-\xFF][\x80-\xBF]*$", "") end
+  return v
+end
+local function vcEnv(input)
+  return { HOME = wf.HOME, PATH = "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin", SENTI_IN = input or "" }
+end
+
+-- One engine call at a time (start, stop, suggest, analyze, save and clear never interleave). A job
+-- remembers the window generation it was queued under; a late answer for a closed window is dropped.
+function wf.vcRun(args, input, cb)
+  wf.vcQ[#wf.vcQ + 1] = { args = args, input = input, cb = cb, gen = wf.vc.gen }
+  wf.vcPump()
+end
+function wf.vcPump()
+  if wf.vcCur or #wf.vcQ == 0 then return end
+  local job = table.remove(wf.vcQ, 1)
+  local function done(code, out)
+    if wf.vcCur == job.task then wf.vcCur = nil end
+    if job.gen == wf.vc.gen and job.cb then
+      local ok, err = pcall(job.cb, code, out or "")
+      if not ok then wf.log("voicecheck: handler error " .. tostring(err)) end
+    end
+    wf.vcPump()
+  end
+  local t = hs.task.new(wf.BASH, function(code, out) done(code, out) end, job.args)
+  if not t then return done(126, "") end
+  job.task = t
+  t:setEnvironment(vcEnv(job.input))
+  wf.vcCur = t
+  t:start()
+end
+
+-- Delete every take now, outside the queue (window closed, launch, sweep). The engine's `clear`
+-- also stops a take still recording; without the engine the folder is removed directly.
+function wf.vcClear(why)
+  if hs.fs.attributes(wf.VCSH) then
+    local t = hs.task.new(wf.BASH, nil, { wf.VCSH, "clear" })
+    if t then t:setEnvironment(vcEnv("")); t:start() end
+  elseif hs.fs.attributes(wf.VCDIR) then
+    local t = hs.task.new("/bin/rm", nil, { "-rf", wf.VCDIR })
+    if t then t:start() end
+  else
+    return
+  end
+  wf.log("voicecheck: recordings cleared (" .. tostring(why) .. ")")
+end
+
+function wf.vcReset()
+  local vc = wf.vc
+  if vc.capTimer then vc.capTimer:stop() end
+  vc.gen = (vc.gen or 0) + 1
+  vc.step, vc.lang, vc.engine, vc.sent, vc.err, vc.notice = "hello", nil, nil, nil, nil, nil
+  vc.names, vc.idx, vc.heard, vc.take, vc.takePhase, vc.takeAt, vc.stopAsked = {}, 1, {}, nil, nil, nil, nil
+  vc.sugg, vc.suggesting, vc.rows, vc.byName, vc.saving, vc.saved, vc.declined = nil, false, nil, nil, false, nil, false
+  vc.capTimer, vc.closed = nil, false
+end
+
+function wf.vcState()
+  local vc = wf.vc
+  local st = { step = vc.step, err = vc.err, notice = vc.notice,
+               ready = (vc.sent ~= nil and vc.lang ~= nil),
+               lang = vc.lang, langName = vc.lang and wf.langName and wf.langName(vc.lang) or vc.lang,
+               parakeet = (vc.engine == "parakeet"),
+               sentences = vc.sent and vc.sent.read or nil, nameSentence = vc.sent and vc.sent.name or nil,
+               names = vc.names, idx = vc.idx, heard = vc.heard, suggestions = vc.sugg,
+               suggesting = vc.suggesting, rows = vc.rows, saving = vc.saving, saved = vc.saved,
+               declined = vc.declined }
+  if vc.take then
+    st.take = { id = vc.take, phase = vc.takePhase, cap = VC_CAP,
+                elapsed = vc.takeAt and math.max(0, hs.timer.secondsSinceEpoch() - vc.takeAt) or 0 }
+  end
+  return st
+end
+function wf.vcPush()
+  local v = wf.vc.view
+  if not (v and wf.vc.loaded) then return end
+  local ok, js = pcall(hs.json.encode, wf.vcState())
+  if ok and js then v:evaluateJavaScript("window.senti && window.senti.vc(" .. js .. ")") end
+end
+
+-- The take a step may record: r1, r2, q1, or the current name's two takes.
+function wf.vcExpected(id)
+  local vc = wf.vc
+  if VC_STEP_TAKE[vc.step] then return VC_STEP_TAKE[vc.step] == id end
+  if vc.step == "nametakes" then return id == ("n" .. vc.idx .. "a") or id == ("n" .. vc.idx .. "b") end
+  return false
+end
+
+function wf.vcStop(id)
+  local vc = wf.vc
+  if vc.take ~= id then return end
+  if vc.takePhase == "starting" then vc.stopAsked = true; return end
+  if vc.takePhase ~= "recording" then return end
+  if vc.capTimer then vc.capTimer:stop(); vc.capTimer = nil end
+  vc.takePhase = "hearing"
+  wf.vcPush()
+  wf.vcRun({ wf.VCSH, "stop", id }, "", function(code, out)
+    if vc.take ~= id then return end
+    vc.take, vc.takePhase, vc.takeAt = nil, nil, nil
+    out = (out or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    local marker = out:match("^__WF_[%u_]+__$")
+    if marker then vc.heard[id] = { marker = marker }
+    elseif out == "" then vc.heard[id] = { marker = (code == 0) and "__WF_EMPTY__" or "__WF_TRANSCRIBE_FAILED__" }
+    else vc.heard[id] = { text = vcText(out, 2000) } end
+    wf.log("voicecheck: take " .. id .. " heard " .. (marker or (#out .. " chars")))
+    wf.vcPush()
+  end)
+end
+
+function wf.vcStart(id)
+  local vc = wf.vc
+  if vc.take or vc.saving then return end
+  if not wf.vcExpected(id) then wf.log("voicecheck: take " .. id .. " is not part of step " .. tostring(vc.step)); return end
+  if wf.state ~= "idle" or wf.recorderStarted then
+    vc.notice = "dictating"; wf.vcPush(); return
+  end
+  vc.take, vc.takePhase, vc.takeAt, vc.notice, vc.stopAsked = id, "starting", nil, nil, nil
+  vc.heard[id] = nil
+  wf.vcPush()
+  wf.vcRun({ wf.VCSH, "start", id }, "", function(code)
+    if vc.take ~= id then return end
+    if code ~= 0 then
+      vc.take, vc.takePhase = nil, nil
+      vc.heard[id] = { marker = "__WF_START_FAILED__" }
+      wf.log("voicecheck: take " .. id .. " could not start (exit " .. tostring(code) .. ")")
+      wf.vcPush(); return
+    end
+    vc.takePhase, vc.takeAt = "recording", hs.timer.secondsSinceEpoch()
+    wf.log("voicecheck: take " .. id .. " recording")
+    vc.capTimer = hs.timer.doAfter(VC_CAP, function()
+      vc.capTimer = nil
+      if vc.take == id and vc.takePhase == "recording" then
+        wf.log("voicecheck: take " .. id .. " reached " .. VC_CAP .. " s"); wf.vcStop(id)
+      end
+    end)
+    if vc.stopAsked then vc.stopAsked = nil; wf.vcStop(id); return end
+    wf.vcPush()
+  end)
+end
+
+function wf.vcSuggest()
+  local vc = wf.vc
+  vc.sugg = {}
+  if not (vc.heard.q1 and vc.heard.q1.text) then return end
+  vc.suggesting = true
+  wf.vcRun({ wf.VCSH, "suggest" }, "", function(_, out)
+    vc.suggesting = false
+    local ok, t = pcall(hs.json.decode, out or "")
+    local list = {}
+    if ok and type(t) == "table" and type(t.suggestions) == "table" then
+      local seen = {}
+      for _, n in ipairs(t.suggestions) do
+        if #list < 10 and wf.vcValidName(n) and not seen[n:lower()] then list[#list + 1] = n; seen[n:lower()] = true end
+      end
+    end
+    vc.sugg = list
+    wf.log("voicecheck: " .. #list .. " name(s) suggested")
+    wf.vcPush()
+  end)
+end
+
+-- analyze: every take that was heard, with its sentence; q1 has no sentence. A name's takes carry
+-- the name exactly as listed (the engine matches clip.name against names).
+function wf.vcClips()
+  local vc = wf.vc
+  local clips = {}
+  local function heard(id) return vc.heard[id] and vc.heard[id].text end
+  if heard("r1") then clips[#clips + 1] = { id = "r1", ref = vc.sent.read[1] } end
+  if heard("r2") then clips[#clips + 1] = { id = "r2", ref = vc.sent.read[2] } end
+  if heard("q1") then clips[#clips + 1] = { id = "q1" } end
+  for i, n in ipairs(vc.names) do
+    local ref = vc.sent.name:gsub("{name}", function() return n end)
+    for _, s in ipairs({ "a", "b" }) do
+      local id = "n" .. i .. s
+      if heard(id) then clips[#clips + 1] = { id = id, ref = ref, name = n } end
+    end
+  end
+  return clips
+end
+
+function wf.vcAnalyze()
+  local vc = wf.vc
+  vc.step, vc.rows, vc.byName, vc.err = "testing", nil, nil, nil
+  local clips = wf.vcClips()
+  local ok, input = pcall(hs.json.encode, { clips = clips, names = vc.names })
+  if not ok then vc.step, vc.err = "summary", "analyze"; return end
+  wf.log("voicecheck: testing " .. #vc.names .. " name(s) on " .. #clips .. " take(s)")
+  wf.vcRun({ wf.VCSH, "analyze" }, input, function(code, out)
+    local okj, t = pcall(hs.json.decode, out or "")
+    vc.step = "summary"
+    if not okj or type(t) ~= "table" or type(t.names) ~= "table" then
+      vc.err = (okj and type(t) == "table" and t.error == "english-only") and "english" or "analyze"
+      wf.log("voicecheck: testing failed (exit " .. tostring(code) .. ")")
+      wf.vcPush(); return
+    end
+    local rows, byName = {}, {}
+    for _, n in ipairs(vc.names) do
+      local r = type(t.names[n]) == "table" and t.names[n] or {}
+      local row = { name = n, status = VC_STATUS[r.status] and r.status or "unknown",
+                    heard = vcText(r.heard, 80), fix = vcText(r.fix, 40), why = vcText(r.why, 80) }
+      if row.heard == "" then row.heard = nil end
+      if row.status == "fix" and not row.fix then row.status = "hint" end
+      rows[#rows + 1] = row; byName[n] = row
+    end
+    vc.rows, vc.byName = rows, byName
+    wf.log("voicecheck: tested " .. #rows .. " name(s)")
+    wf.vcPush()
+  end)
+  wf.vcPush()
+end
+
+function wf.vcSave(names)
+  local vc = wf.vc
+  if vc.step ~= "summary" or not vc.byName or vc.saving then return end
+  local accept = {}
+  for _, n in ipairs(names) do
+    local r = vc.byName[n]
+    if r and r.status == "fix" then accept[#accept + 1] = { name = n, fix = r.fix }
+    elseif r and r.status == "hint" then accept[#accept + 1] = { name = n } end   -- no fix key at all
+  end
+  if #accept == 0 then vc.step, vc.saved, vc.declined = "done", 0, true; wf.vcPush(); return end
+  local ok, input = pcall(hs.json.encode, { accept = accept })
+  if not ok then return end
+  vc.saving = true; wf.vcPush()
+  wf.vcRun({ wf.VCSH, "save" }, input, function(code, out)
+    vc.saving = false
+    local okj, t = pcall(hs.json.decode, out or "")
+    vc.step = "done"
+    if okj and type(t) == "table" and type(t.saved) == "number" then
+      vc.saved = math.floor(t.saved)
+      wf.log("voicecheck: saved " .. vc.saved .. " of " .. #accept .. " name(s)")
+    else
+      vc.err = "save"
+      wf.log("voicecheck: saving failed (exit " .. tostring(code) .. ")")
+    end
+    wf.vcPush()
+  end)
+end
+
+function wf.vcNext()
+  local vc = wf.vc
+  if vc.take then return end
+  local s = vc.step
+  if s == "read1" then vc.step = "read2"
+  elseif s == "read2" then vc.step = "question"
+  elseif s == "question" then vc.step = "names"; wf.vcSuggest()
+  elseif s == "nametakes" then
+    if vc.idx < #vc.names then vc.idx = vc.idx + 1 else wf.vcAnalyze() end
+  else return end
+  wf.vcPush()
+end
+
+local VC_DO = {
+  vc_ready = function() wf.vc.loaded = true; wf.vcPush() end,
+  vc_begin = function()
+    local vc = wf.vc
+    if vc.step ~= "hello" or vc.lang ~= "en" or not vc.sent then return end
+    vc.step = "read1"
+    if not wf.micOK and hs.fs.attributes(wf.AUTH) then wf.grantMic(false) end   -- the macOS prompt, before the first take
+    wf.vcPush()
+  end,
+  vc_start = function(m) wf.vcStart(m.id) end,
+  vc_stop = function(m) wf.vcStop(m.id) end,
+  vc_next = function() wf.vcNext() end,
+  vc_names = function(m)
+    local vc = wf.vc
+    if vc.step ~= "names" or vc.take then return end
+    vc.names, vc.idx = m.names, 1
+    if #m.names == 0 then vc.step, vc.saved, vc.declined = "done", 0, false
+    else vc.step = "nametakes" end
+    wf.log("voicecheck: " .. #m.names .. " name(s) to record")
+    wf.vcPush()
+  end,
+  vc_save = function(m) wf.vcSave(m.names) end,
+  vc_nosave = function()
+    local vc = wf.vc
+    if vc.step ~= "summary" or vc.saving then return end
+    vc.step, vc.saved, vc.declined = "done", 0, true
+    wf.vcPush()
+  end,
+  vc_mic = function() wf.grantMic(false) end,
+  vc_close = function()   -- do not rely on delete() firing the window's "closing" callback
+    local v = wf.vc.view
+    wf.vc.view, wf.vc.uc, wf.vc.loaded = nil, nil, false
+    if v then pcall(function() v:delete() end) end
+    wf.vcClosed()
+  end,
+}
+function wf.vcMessage(raw)
+  local body = raw
+  if type(raw) == "table" and raw.body ~= nil then
+    if type(raw.frameInfo) == "table" and raw.frameInfo.mainFrame == false then return end
+    body = raw.body
+  end
+  local m, why = wf.validateVC(body)
+  if not m then wf.log("voicecheck: dropped a message (" .. tostring(why) .. ")"); return end
+  -- A message already in flight when the window closed must not start a take with no window.
+  if m.type ~= "vc_close" and (wf.vc.closed or not wf.vc.view) then return end
+  VC_DO[m.type](m)
+end
+
+-- Closing at any point: stop the take, drop every pending answer, delete the recordings, forget
+-- what was heard. Idempotent (the page's Close and the window's close both end here).
+function wf.vcClosed()
+  local vc = wf.vc
+  if vc.closed then return end
+  vc.closed = true
+  if vc.capTimer then vc.capTimer:stop(); vc.capTimer = nil end
+  vc.gen = (vc.gen or 0) + 1
+  wf.vcQ = {}
+  local cur = wf.vcCur
+  if cur then   -- analyze runs python under bash: stop the whole tree, as wf.stopAITask does
+    local okP, pid = pcall(function() return cur:pid() end)
+    local k = (okP and type(pid) == "number" and pid > 1)
+      and hs.task.new(wf.BASH, nil, { "-c", wf.KILL_TREE, "senti-stop", string.format("%d", pid) }) or nil
+    if not (k and k:start()) then pcall(function() cur:terminate() end) end
+  end
+  vc.take, vc.takePhase, vc.takeAt, vc.stopAsked = nil, nil, nil, nil
+  vc.heard, vc.names, vc.sugg, vc.rows, vc.byName = {}, {}, nil, nil, nil
+  wf.vcClear("window closed")
+  if hs.fs.attributes(wf.VCSH) then wf.vcRun({ wf.VCSH, "clear" }) end   -- again, after a task still running ends
+  wf.log("voicecheck: window closed")
+  if vc.deferKeys then vc.deferKeys = nil; if wf.firstRunKeys then wf.firstRunKeys(wf.keys) end end
+end
+
+function wf.openVoiceCheck(auto)
+  if wf.vc.view then raise(wf.vc); return end
+  if not hs.fs.attributes(wf.VCSH) then
+    wf.notify("The voice check is not installed.\nRun install.sh again.", 5, wf.TONE.warn); return
+  end
+  wf.vcReset()
+  local vc = wf.vc
+  wf.vcRun({ wf.VCSH, "clear" })   -- anything a crash left behind
+  wf.vcRun({ wf.VCSH, "sentences" }, "", function(_, out)
+    local ok, t = pcall(hs.json.decode, out or "")
+    if ok and type(t) == "table" and type(t.read) == "table" and type(t.read[1]) == "string"
+       and type(t.read[2]) == "string" and type(t.name) == "string" and t.name:find("{name}", 1, true) then
+      vc.sent = { read = { vcText(t.read[1], 200), vcText(t.read[2], 200) }, name = vcText(t.name, 200) }
+    else
+      vc.err = "engine"
+    end
+    wf.vcPush()
+  end)
+  wf.vcRun({ wf.MODELSH, "current" }, "", function(_, out)
+    vc.engine = (out or ""):gsub("%s+", ""); wf.vcPush()
+  end)
+  wf.vcRun({ wf.MODELSH, "lang", "current" }, "", function(_, out)
+    local l = (out or ""):gsub("%s+", "")
+    vc.lang = l:match("^[%a%-]+$") and l or "en"
+    wf.vcPush()
+  end)
+  wf.log("voicecheck: window opened" .. (auto and " (first run)" or ""))
+  wf.lockedWebview(vc, VC_W, VC_H, "Senti voice check", wf.VOICE_HTML, wf.vcMessage,
+    function() wf.vcPush() end, nil, wf.vcClosed)
+  if vc.view then vc.view:closeOnEscape(false) end   -- one Esc must not delete every take
 end
 
 -- ── "What the last AI request sent" (UI-5) ─────────────────────────────
@@ -2260,7 +2725,7 @@ end
 -- and the first word is the one that gets lost. Only when the mic is known good (or there is no
 -- helper to ask); otherwise wf.record() starts it once permission is settled.
 function wf.earlyStart()
-  if wf.state ~= "idle" or wf.recorderStarted then return end
+  if wf.state ~= "idle" or wf.recorderStarted or wf.vcTaking() then return end
   if not (wf.micOK or not hs.fs.attributes(wf.AUTH)) then return end
   wf.keyDownAt = hs.timer.secondsSinceEpoch()
   wf.recorderStarted = true
@@ -2328,6 +2793,7 @@ end
 
 function wf.beginCapture(m)
   if wf.state ~= "idle" then wf.log("beginCapture ignored: state="..wf.state); return end
+  if wf.vcRefuse() then return end
   wf.earlyStart()
   wf.mode = m
   -- Which app is the user in? That tells prompt mode which model this prompt is
@@ -2422,6 +2888,7 @@ end
 
 function wf.snapAndCapture(mode)
   if wf.state ~= "idle" then return end
+  if wf.vcRefuse() then return end   -- before the screenshot and the early recorder
   wf.earlyStart()
   os.remove(wf.SHOT)   -- clear any stale shot so a failed capture can't reuse an old screen
   -- Context always needs the screen. Prompt, and Command (which becomes a prompt when nothing
@@ -2582,6 +3049,7 @@ local function menu()
     { title = "AI provider and key…", fn = function() wf.openPanel() end },
     { title = "AI", menu = aiMenu() },
     { title = "-" },
+    { title = "Voice check…", disabled = not hs.fs.attributes(wf.VCSH), fn = function() wf.openVoiceCheck(false) end },
     { title = "Grant / test microphone", fn = function()
         -- Step 1: request authorization (prompts on first use), then Step 2: verify capture.
         hs.task.new(wf.AUTH, function(_, aout)
@@ -2657,7 +3125,7 @@ end
 -- Switching the speech model or restarting the engine reloads the server. During a recording or a
 -- working turn that fails the transcription in flight and the words are lost, so refuse until idle.
 function wf.engineBusy()
-  if wf.state == "idle" then return false end
+  if wf.state == "idle" and not wf.vcTaking() then return false end
   wf.notify("Senti is busy.\nChange the engine when this one finishes.", 3)
   return true
 end
@@ -3397,6 +3865,619 @@ li .n { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: rig
 </html>
 ]==]
 
+-- The voice check page: same tokens and lockdown as the key panel. Lua pushes its state through
+-- window.senti.vc(<json>); every value from Lua reaches the page through textContent only.
+wf.VOICE_HTML = [==[
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Senti voice check</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0B0B0E;
+  --rail: #111116;
+  --raise: #18181F;
+  --raise-2: #20202A;
+  --line: rgba(255,255,255,0.08);
+  --line-2: rgba(255,255,255,0.16);
+  --text: #FFFFFF;
+  --blue: #4C9BFF;
+  --blue-strong: #1668FF;
+  --warn: #FA9E3D;
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 13px/1.45 -apple-system, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; overflow: hidden;
+  display: grid; grid-template-rows: auto 1fr auto;
+  user-select: none; -webkit-user-select: none; cursor: default;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: default; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 6px; }
+[tabindex="-1"]:focus-visible { outline: none; }
+
+.head { padding: 38px 32px 18px; border-bottom: 1px solid var(--line); }
+.steps { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-variant-numeric: tabular-nums; }
+.segs { display: flex; gap: 4px; }
+.segs i { width: 28px; height: 4px; border-radius: 2px; background: var(--raise-2); }
+.segs i.on { background: var(--blue-strong); }
+.segs i.now { background: var(--blue); }
+h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.2; text-wrap: balance; }
+.lede { margin-top: 6px; max-width: 62ch; text-wrap: pretty; }
+
+.main { overflow-y: auto; padding: 24px 32px; display: flex; flex-direction: column; gap: 20px; }
+.main::-webkit-scrollbar { width: 8px; }
+.main::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 4px; }
+p { max-width: 62ch; text-wrap: pretty; }
+b { font-weight: 600; }
+
+.list { display: flex; flex-direction: column; gap: 10px; padding: 0; list-style: none; }
+.list li { display: grid; grid-template-columns: 24px 1fr; gap: 12px; align-items: center; }
+.num { width: 24px; height: 24px; border-radius: 12px; background: var(--raise-2); display: grid; place-items: center;
+  font-weight: 600; font-variant-numeric: tabular-nums; }
+.list li span:last-child { font-size: 15px; }
+
+.note { padding: 12px 14px; border-radius: 10px; background: var(--raise); display: grid; grid-template-columns: 16px 1fr; gap: 10px; max-width: 62ch; }
+.note svg { margin-top: 2px; }
+.note .lock { fill: none; stroke: var(--blue); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.note.warn { background: rgba(250,158,61,0.12); box-shadow: inset 0 0 0 1px rgba(250,158,61,0.45); }
+.note.warn .ic { fill: var(--warn); }
+.note .ttl { font-weight: 600; display: block; }
+.note .acts { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+
+.say { font-size: 20px; line-height: 1.4; font-weight: 500; letter-spacing: -0.01em; padding: 18px 20px; border-radius: 12px;
+  background: var(--raise); max-width: 62ch; text-wrap: pretty; }
+.say .nm { color: var(--blue); font-weight: 600; }
+
+.rec { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.btn { height: 36px; padding: 0 14px; border-radius: 8px; font-weight: 600; white-space: nowrap;
+  background: var(--raise-2); box-shadow: inset 0 0 0 1px var(--line-2);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  transition: transform 120ms var(--ease), background-color 150ms ease; }
+.btn:hover:not(:disabled) { background: #2A2A36; }
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn:disabled { opacity: 0.55; }
+.btn.big { height: 44px; padding: 0 18px; font-size: 14px; }
+.btn.primary { background: var(--blue-strong); box-shadow: none; }
+.btn.primary:hover:not(:disabled) { background: #2C77FF; }
+.btn.stop { background: #FFFFFF; color: #0B0B0E; box-shadow: none; }
+.btn.stop:hover:not(:disabled) { background: #E6E6EA; }
+.btn.ghost { background: none; box-shadow: none; color: var(--blue); padding: 0 8px; }
+.btn.ghost:hover:not(:disabled) { background: var(--raise); }
+.btn.recbtn { min-width: 132px; height: 48px; font-size: 15px; border-radius: 10px; }
+.dot { width: 10px; height: 10px; border-radius: 5px; background: #fff; }
+.sq { width: 10px; height: 10px; border-radius: 2px; background: #0B0B0E; }
+.timer { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.rechint { display: flex; flex-direction: column; gap: 2px; }
+kbd { font: 600 13px/1 -apple-system, system-ui, sans-serif; padding: 3px 6px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--line-2); }
+
+.bars { display: inline-flex; gap: 2px; align-items: center; height: 14px; }
+.bars i { width: 2px; height: 14px; border-radius: 1px; background: #fff; transform-origin: center; animation: bar 900ms ease-in-out infinite; }
+.bars i:nth-child(2) { animation-delay: -750ms; } .bars i:nth-child(3) { animation-delay: -600ms; }
+.bars i:nth-child(4) { animation-delay: -450ms; } .bars i:nth-child(5) { animation-delay: -300ms; }
+@keyframes bar { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+.rec .bars { height: 20px; } .rec .bars i { height: 20px; width: 3px; }
+
+.heard { display: flex; flex-direction: column; gap: 8px; max-width: 62ch; }
+.hlabel { font-weight: 600; }
+.htext { font-size: 16px; line-height: 1.5; padding-left: 14px; border-left: 2px solid var(--line-2); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.htext mark { background: none; color: var(--warn); text-decoration: underline wavy var(--warn); text-underline-offset: 4px; }
+.verdict { display: grid; grid-template-columns: 14px 1fr; gap: 8px; align-items: start; }
+.verdict .glyph { margin-top: 2px; }
+.glyph { width: 14px; height: 14px; flex: none; }
+.glyph .ok { fill: var(--blue); }
+.glyph .bad { fill: var(--warn); }
+.glyph .tick { fill: none; stroke: #0B0B0E; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.glyph .bar { fill: #0B0B0E; }
+.glyph .ring { fill: none; stroke: #fff; stroke-width: 1.4; }
+.glyph .dash { stroke: #fff; stroke-width: 1.6; stroke-linecap: round; }
+
+.takes { display: flex; flex-direction: column; border-top: 1px solid var(--line); max-width: 62ch; }
+.take { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--line); min-height: 52px; }
+.take .tl { font-weight: 600; padding-top: 2px; }
+.take .tb { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.take .tt { font-size: 15px; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.take .ts { display: flex; gap: 6px; align-items: center; font-variant-numeric: tabular-nums; }
+
+.addrow { display: flex; gap: 8px; max-width: 62ch; }
+.input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border-radius: 8px; background: var(--raise); color: #fff;
+  border: 1px solid var(--line-2); font: 15px/1 -apple-system, system-ui, sans-serif;
+  user-select: text; -webkit-user-select: text; cursor: text; transition: border-color 150ms ease; }
+.input::placeholder { color: rgba(255,255,255,0.62); }
+.input:focus { border-color: var(--blue); outline: none; }
+.input[aria-invalid="true"] { border-color: var(--warn); }
+.addgrp { display: flex; flex-direction: column; gap: 8px; }
+.ferr { color: var(--warn); font-weight: 600; display: flex; gap: 6px; align-items: center; }
+.ferr:empty { display: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; max-width: 62ch; }
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 4px 0 12px; border-radius: 18px;
+  background: var(--raise-2); font-size: 14px; font-weight: 500; max-width: 100%; }
+.chip.sug { background: none; box-shadow: inset 0 0 0 1.5px var(--blue); }
+.chip .cn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip .x { width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center; flex: none; }
+.chip .x:hover { background: rgba(255,255,255,0.12); }
+.chip .x svg { stroke: #fff; stroke-width: 1.8; stroke-linecap: round; }
+.count { font-variant-numeric: tabular-nums; }
+.wait { display: flex; align-items: center; gap: 10px; }
+
+.rows { display: flex; flex-direction: column; border-top: 1px solid var(--line); max-width: 62ch; list-style: none; padding: 0; }
+.row { display: grid; grid-template-columns: 24px 1fr; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); align-items: start; }
+.row .rn { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.row .ro { margin-top: 2px; overflow-wrap: anywhere; }
+.row .ro.warn { color: var(--warn); }
+.row .g { padding-top: 3px; display: grid; place-items: center; }
+.row label { display: block; }
+.cb { appearance: none; -webkit-appearance: none; width: 24px; height: 24px; margin: -1px 0 0; border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.5); display: grid; place-items: center; transition: background-color 120ms ease; }
+.cb:checked { background: var(--blue-strong); box-shadow: none; }
+.cb:checked::after { content: ""; width: 11px; height: 6px; border: solid #fff; border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
+.cb:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+.foot { border-top: 1px solid var(--line); padding: 14px 32px; display: flex; gap: 10px; align-items: center; background: var(--rail); min-height: 72px; }
+.foot .sp { flex: 1; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0ms !important; }
+  .bars i { animation: none; transform: scaleY(0.6); }
+  .bars i:nth-child(2n) { transform: scaleY(1); }
+}
+</style>
+</head>
+<body>
+<header class="head" id="head"></header>
+<main class="main" id="main"></main>
+<footer class="foot" id="foot"></footer>
+<div class="sr" id="live" role="status" aria-live="polite"></div>
+<script>
+(function () {
+  "use strict";
+  var S = null, prevStep = null, prevIdx = null, gotAt = 0;
+  var names = [], suggApplied = false, typed = "", nameErr = "";
+  var checked = {}, checkedInit = false;
+  var NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 .'\-]*$/;
+
+  function post(m) { try { window.webkit.messageHandlers.senti.postMessage(m); } catch (e) {} }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function svg(markup) { var t = document.createElement("template"); t.innerHTML = markup.trim(); return t.content.firstChild; }  // static markup only
+  function arr(x) { return Array.isArray(x) ? x : []; }
+  function obj(x) { return (x && typeof x === "object" && !Array.isArray(x)) ? x : {}; }
+  function btn(id, label, cls, onClick, disabled) {
+    var b = el("button", "btn" + (cls ? " " + cls : ""), label);
+    b.type = "button"; b.id = id; if (disabled) b.disabled = true;
+    b.addEventListener("click", onClick); return b;
+  }
+  function say(t) { var l = document.getElementById("live"); l.textContent = ""; setTimeout(function () { l.textContent = t; }, 30); }
+  var G = {
+    ok: '<svg class="glyph" viewBox="0 0 14 14" aria-hidden="true"><circle class="ok" cx="7" cy="7" r="7"/><path class="tick" d="M4 7.2l2 2 4-4.4"/></svg>',
+    bad: '<svg class="glyph" viewBox="0 0 14 14" aria-hidden="true"><circle class="bad" cx="7" cy="7" r="7"/><rect class="bar" x="6.1" y="3.2" width="1.8" height="4.8" rx="0.9"/><circle class="bar" cx="7" cy="10.2" r="1"/></svg>',
+    none: '<svg class="glyph" viewBox="0 0 14 14" aria-hidden="true"><circle class="ring" cx="7" cy="7" r="6.2"/><path class="dash" d="M4.6 7h4.8"/></svg>',
+    lock: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect class="lock" x="3" y="7" width="10" height="7" rx="1.6"/><path class="lock" d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7"/></svg>',
+    warn: '<svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><circle class="ic" cx="7" cy="7" r="7"/><rect fill="#0B0B0E" x="6.1" y="3.2" width="1.8" height="4.8" rx="0.9"/><circle fill="#0B0B0E" cx="7" cy="10.2" r="1"/></svg>',
+    x: '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg>'
+  };
+  function bars() { var b = el("span", "bars"); b.setAttribute("aria-hidden", "true"); for (var i = 0; i < 5; i++) b.appendChild(el("i")); return b; }
+  function fmt(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60); }
+
+  // ── words: what Senti heard against the sentence ─────────────────────
+  function norm(w) { return w.toLowerCase().replace(/[^a-z0-9']/g, ""); }
+  function diff(ref, hyp) {   // LCS over normalised words: which heard words are not in the sentence, which sentence words are missing
+    var Rraw = ref.split(/\s+/).filter(function (w) { return norm(w); }), R = Rraw.map(norm), Hraw = hyp.split(/\s+/).filter(Boolean), H = Hraw.map(norm);
+    var n = R.length, m = H.length, L = [], i, j;
+    for (i = 0; i <= n; i++) { L.push(new Array(m + 1).fill(0)); }
+    for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) L[i][j] = R[i] === H[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    var keep = new Array(m).fill(false), missing = []; i = 0; j = 0;
+    while (i < n && j < m) {
+      if (R[i] === H[j]) { keep[j] = true; i++; j++; }
+      else if (L[i + 1][j] >= L[i][j + 1]) { missing.push(Rraw[i].replace(/[.,!?;:]+$/, "")); i++; } else j++;
+    }
+    while (i < n) missing.push(Rraw[i++].replace(/[.,!?;:]+$/, ""));
+    return { words: Hraw.map(function (w, k) { return { w: w, ok: keep[k] || H[k] === "" }; }), missing: missing };
+  }
+  function heardText(text, ref) {
+    var p = el("p", "htext");
+    if (!ref) { p.textContent = text; return { node: p, bad: 0, missing: [] }; }
+    var d = diff(ref, text), bad = 0;
+    d.words.forEach(function (x, k) {
+      if (k) p.appendChild(document.createTextNode(" "));
+      if (x.ok) p.appendChild(document.createTextNode(x.w));
+      else { bad++; var mk = el("mark", null, x.w); mk.appendChild(el("span", "sr", " (differs)")); p.appendChild(mk); }
+    });
+    return { node: p, bad: bad, missing: d.missing };
+  }
+  function hasName(text, name) {
+    var esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp("(^|[^\\w-])" + esc + "($|[^\\w-])").test(text || "");
+  }
+
+  // ── marker copy ──────────────────────────────────────────────────────
+  var MARK = {
+    __WF_MIC_DEAD__: ["Senti hears no sound.", "macOS may be blocking the microphone for Hammerspoon, or the input is muted.", true],
+    __WF_TAP__: ["That was too short.", "Record again and say the whole thing.", false],
+    __WF_SERVER_DOWN__: ["The speech engine is not running.", "Choose Restart engine in the Senti menu, then record again.", false],
+    __WF_TRANSCRIBE_FAILED__: ["Senti could not hear that take.", "Record again.", false],
+    __WF_EMPTY__: ["Senti heard nothing.", "Speak a little closer to the microphone and record again.", false],
+    __WF_START_FAILED__: ["The recording did not start.", "Record again. If it keeps failing, choose Restart engine in the Senti menu.", false]
+  };
+  function markNote(marker) {
+    var c = MARK[marker] || ["Senti could not hear that take.", "Record again.", false];
+    var n = el("div", "note warn"); n.setAttribute("role", "alert");
+    n.appendChild(svg(G.warn));
+    var b = el("div"); b.appendChild(el("span", "ttl", c[0])); b.appendChild(el("span", null, c[1]));
+    if (c[2]) { var a = el("div", "acts"); a.appendChild(btn("mic", "Check microphone access", "", function () { post({ type: "vc_mic" }); })); b.appendChild(a); }
+    n.appendChild(b); return n;
+  }
+  function notice() {
+    if (S.notice !== "dictating") return null;
+    var n = el("div", "note warn"); n.setAttribute("role", "alert"); n.appendChild(svg(G.warn));
+    n.appendChild(el("span", null, "Senti is dictating right now. Record again when it finishes.")); return n;
+  }
+
+  // ── the record control ───────────────────────────────────────────────
+  function recControl(id, label) {
+    var t = S.take && S.take.id === id ? S.take : null, wrap = el("div", "rec");
+    var busyOther = S.take && !t;
+    if (!t) {
+      var hh = obj(S.heard)[id], again = !!(hh && hh.text);   // once heard, Next is the one primary action
+      var b = btn("rec", "", (again ? "" : "primary ") + "recbtn", function () { post({ type: "vc_start", id: id }); }, busyOther);
+      b.appendChild(el("span", "dot")); b.appendChild(document.createTextNode(label || "Record")); b.dataset.rec = id;
+      wrap.appendChild(b);
+      var h = el("span", "rechint"), hl = el("span");
+      hl.appendChild(document.createTextNode("Press ")); hl.appendChild(el("kbd", null, "Space")); hl.appendChild(document.createTextNode(" to start and stop."));
+      h.appendChild(hl);
+      wrap.appendChild(h);
+    } else if (t.phase === "starting") {
+      var s = btn("rec", "Starting", "recbtn", function () { post({ type: "vc_stop", id: id }); }); s.dataset.rec = id;
+      wrap.appendChild(s);
+    } else if (t.phase === "recording") {
+      var st = btn("rec", "", "stop recbtn", function () { post({ type: "vc_stop", id: id }); });
+      st.appendChild(el("span", "sq")); st.appendChild(document.createTextNode("Stop")); st.dataset.rec = id;
+      wrap.appendChild(st); wrap.appendChild(bars());
+      var tw = el("span", "rechint"); var tm = el("span", "timer", fmt(t.elapsed)); tm.id = "timer";
+      tm.setAttribute("aria-label", "Recording time"); tw.appendChild(tm);
+      tw.appendChild(el("span", null, "Recording. It stops by itself at " + fmt(t.cap || 40) + "."));
+      wrap.appendChild(tw);
+    } else {
+      var hb = btn("rec", "Listening back", "recbtn", function () {}, true); wrap.appendChild(hb);
+      wrap.appendChild(bars());
+    }
+    return wrap;
+  }
+  function heardBlock(id, ref) {
+    var h = obj(S.heard)[id];
+    if (!h || (S.take && S.take.id === id)) return null;
+    if (!h.text) return markNote(h.marker);
+    var box = el("section", "heard"); box.setAttribute("aria-label", "What Senti heard");
+    box.appendChild(el("span", "hlabel", "Senti heard:"));
+    var r = heardText(h.text, ref); box.appendChild(r.node);
+    if (ref) {
+      var v = el("div", "verdict");
+      if (!r.bad && !r.missing.length) { v.appendChild(svg(G.ok)); v.appendChild(el("span", null, "Every word matches the sentence.")); }
+      else {
+        v.appendChild(svg(G.bad));
+        var msg = r.bad ? (r.bad === 1 ? "1 word differs from the sentence. It is underlined." : r.bad + " words differ from the sentence. They are underlined.") : "";
+        if (r.missing.length) msg += (msg ? " " : "") + "Missing: " + r.missing.slice(0, 6).join(", ") + (r.missing.length > 6 ? ", and more" : "") + ".";
+        v.appendChild(el("span", null, msg));
+      }
+      box.appendChild(v);
+    }
+    return box;
+  }
+
+  // ── names ────────────────────────────────────────────────────────────
+  function cleanName(v) { return v.replace(/\s+/g, " ").trim(); }
+  function nameProblem(v) {
+    if (!v) return "Type a name first.";
+    if (v.length > 40) return "Keep it to 40 characters.";
+    if (!NAME_RE.test(v)) return "Use letters, digits, spaces and . ' - only, starting with a letter or digit.";
+    if (v.split(" ").length > 4) return "Keep it to 4 words.";
+    for (var i = 0; i < names.length; i++) if (names[i].n.toLowerCase() === v.toLowerCase()) return "That name is already in the list.";
+    if (names.length >= 10) return "You can add up to 10 names.";
+    return "";
+  }
+  function addName() {
+    var v = cleanName(typed), p = nameProblem(v);
+    if (p) { nameErr = p; render(); focusId("name"); return; }
+    names.push({ n: v, sug: false }); typed = ""; nameErr = ""; render(); focusId("name");
+    say(v + " added. " + names.length + " of 10 names.");
+  }
+
+  // ── screens ──────────────────────────────────────────────────────────
+  var STEP_NO = { read1: 1, read2: 1, question: 2, names: 3, nametakes: 3, testing: 4, summary: 4 };
+  function header(title, lede) {
+    var h = document.getElementById("head"); h.textContent = "";
+    var no = STEP_NO[S.step];
+    if (no && !S.err) {
+      var row = el("div", "steps"), segs = el("span", "segs"); segs.setAttribute("aria-hidden", "true");
+      for (var i = 1; i <= 4; i++) segs.appendChild(el("i", i < no ? "on" : (i === no ? "now" : "")));
+      row.appendChild(segs); row.appendChild(el("span", null, "Step " + no + " of 4")); h.appendChild(row);
+    }
+    var t = el("h1", null, title); t.id = "title"; t.tabIndex = -1; h.appendChild(t);
+    if (lede) h.appendChild(el("p", "lede", lede));
+  }
+  function foot(left, right) {
+    var f = document.getElementById("foot"); f.textContent = "";
+    (left || []).forEach(function (b) { f.appendChild(b); });
+    f.appendChild(el("span", "sp"));
+    (right || []).forEach(function (b) { f.appendChild(b); });
+  }
+  function close() { post({ type: "vc_close" }); }
+  function closeBtn(primary) { return btn("close", "Close", "big" + (primary ? " primary" : ""), close); }
+
+  function scrHello(m) {
+    if (S.ready && S.lang !== "en") {
+      header("Let Senti hear you", "The voice check works in English only.");
+      m.appendChild(el("p", null, "Senti's language is set to " + (S.langName || S.lang) + ". To run the voice check, choose Language, then English, in the Senti menu, and open Voice check again from the same menu."));
+      foot([], [closeBtn(true)]); return;
+    }
+    header("Let Senti hear you", "About 2 minutes. Senti learns how you say the names you use.");
+    var ol = el("ol", "list");
+    [["1", "Read 2 sentences aloud."], ["2", "Answer 1 question about your work."], ["3", "Say each name you use, twice."]].forEach(function (x) {
+      var li = el("li"); li.appendChild(el("span", "num", x[0])); li.appendChild(el("span", null, x[1])); ol.appendChild(li);
+    });
+    m.appendChild(ol);
+    m.appendChild(el("p", null, "Senti then tests each name on your own recordings, and you choose what to keep."));
+    var n = el("div", "note"); n.appendChild(svg(G.lock));
+    n.appendChild(el("span", null, "The recordings stay on this Mac and are deleted when this window closes. Nothing is sent anywhere."));
+    m.appendChild(n);
+    if (S.parakeet) m.appendChild(el("p", null, "The voice check works in English with the whisper engine. It uses whisper for these takes; your Speed setting stays Parakeet."));
+    var start = btn("start", S.ready ? "Start" : "Getting ready", "big primary", function () { post({ type: "vc_begin" }); }, !S.ready);
+    foot([btn("later", "Not now", "big", close)], [start]);
+  }
+
+  function scrTake(m, id, title, lede, ref, nextLabel, allowSkip) {
+    header(title, lede);
+    if (ref) { var q = el("p", "say", ref); q.id = "sentence"; m.appendChild(q); }
+    m.appendChild(recControl(id, obj(S.heard)[id] ? "Record again" : "Record"));
+    var nt = notice(); if (nt) m.appendChild(nt);
+    var hb = heardBlock(id, ref); if (hb) m.appendChild(hb);
+    var h = obj(S.heard)[id], ok = h && h.text && !S.take;
+    var right = [btn("next", nextLabel, "big primary", function () { post({ type: "vc_next" }); }, !ok)];
+    var left = [];
+    if (allowSkip && !ok) left.push(btn("skip", "Skip this question", "big ghost", function () { post({ type: "vc_next" }); }, !!S.take));
+    foot(left, right);
+  }
+
+  function scrNames(m) {
+    header("Names Senti should know", "Add up to 10 names you say often: products, people, places, tools. Senti will ask you to say each one twice.");
+    if (!suggApplied && Array.isArray(S.suggestions) && !S.suggesting) {
+      suggApplied = true;
+      S.suggestions.forEach(function (s) {
+        if (names.length < 10 && !names.some(function (x) { return x.n.toLowerCase() === s.toLowerCase(); })) names.push({ n: s, sug: true });
+      });
+    }
+    if (S.suggesting) {
+      var w = el("div", "wait"); w.appendChild(bars()); w.appendChild(el("span", null, "Looking for names in your answer")); m.appendChild(w);
+    }
+    var grp = el("div", "addgrp"), row = el("div", "addrow");
+    var lab = el("label", "sr", "Add a name"); lab.htmlFor = "name"; grp.appendChild(lab);
+    var inp = el("input", "input"); inp.id = "name"; inp.type = "text"; inp.maxLength = 60; inp.placeholder = "Type a name, then press Return";
+    inp.autocomplete = "off"; inp.setAttribute("autocorrect", "off"); inp.spellcheck = false; inp.value = typed;
+    inp.setAttribute("aria-describedby", "nerr ncount");
+    if (nameErr) inp.setAttribute("aria-invalid", "true");
+    inp.disabled = names.length >= 10;
+    inp.addEventListener("input", function () { typed = inp.value; var g = document.getElementById("next"); if (g && !names.length) g.disabled = !cleanName(typed) || !!S.suggesting; if (nameErr) { nameErr = ""; var e = document.getElementById("nerr"); e.textContent = ""; inp.removeAttribute("aria-invalid"); } });
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); addName(); } });
+    row.appendChild(inp); row.appendChild(btn("add", "Add", "big", addName, names.length >= 10));
+    grp.appendChild(row);
+    var err = el("p", "ferr"); err.id = "nerr"; err.setAttribute("role", "alert");
+    if (nameErr) { err.appendChild(svg(G.bad)); err.appendChild(el("span", null, nameErr)); }
+    grp.appendChild(err);
+    var c = el("p", "count", names.length + " of 10 names" + (names.length >= 10 ? ". The list is full." : "")); c.id = "ncount"; grp.appendChild(c);
+    m.appendChild(grp);
+    if (names.length) {
+      var ul = el("ul", "chips"); ul.setAttribute("aria-label", "Names to record");
+      names.forEach(function (x, i) {
+        var li = el("li", "chip" + (x.sug ? " sug" : ""));
+        li.appendChild(el("span", "cn", x.n)); li.title = x.n;
+        if (x.sug) li.appendChild(el("span", "sr", " (heard in your answer)"));
+        var b = el("button", "x"); b.type = "button"; b.id = "rm" + i; b.setAttribute("aria-label", "Remove " + x.n); b.appendChild(svg(G.x));
+        b.addEventListener("click", function () { names.splice(i, 1); render(); focusId(names.length ? "rm" + Math.min(i, names.length - 1) : "name"); say(x.n + " removed."); });
+        li.appendChild(b); ul.appendChild(li);
+      });
+      m.appendChild(ul);
+      if (names.some(function (x) { return x.sug; })) m.appendChild(el("p", null, "Names with a blue outline are ones Senti heard in your answer. Remove any you do not use."));
+    }
+    var go = btn("next", names.length ? "Record " + (names.length === 1 ? "1 name" : names.length + " names") : "Record names", "big primary",
+      function () {
+        if (cleanName(typed)) { var p = nameProblem(cleanName(typed)); if (p) { nameErr = p; render(); focusId("name"); return; } names.push({ n: cleanName(typed), sug: false }); typed = ""; }
+        post({ type: "vc_names", names: names.map(function (x) { return x.n; }) });
+      }, (!names.length && !cleanName(typed)) || S.suggesting);
+    foot([btn("skip", "Skip names", "big ghost", function () { post({ type: "vc_names", names: [] }); })], [go]);
+  }
+
+  function scrNameTakes(m) {
+    var list = arr(S.names), i = S.idx || 1, name = list[i - 1] || "";
+    header("Say the sentence, with " + name, "Name " + i + " of " + list.length + ". Say it twice, the way you would in a sentence.");
+    var tpl = S.nameSentence || "Next I want to talk about {name} with you.", at = tpl.indexOf("{name}");
+    var q = el("p", "say"); q.id = "sentence";
+    q.appendChild(document.createTextNode(tpl.slice(0, at))); q.appendChild(el("span", "nm", name)); q.appendChild(document.createTextNode(tpl.slice(at + 6)));
+    m.appendChild(q);
+    var ids = ["n" + i + "a", "n" + i + "b"], H = obj(S.heard);
+    var next = !H[ids[0]] ? ids[0] : (!H[ids[1]] ? ids[1] : null);
+    var recId = (S.take && ids.indexOf(S.take.id) >= 0) ? S.take.id : next;
+    if (recId) m.appendChild(recControl(recId, recId === ids[0] ? "Record take 1" : "Record take 2"));
+    var nt = notice(); if (nt) m.appendChild(nt);
+    var box = el("div", "takes"); box.setAttribute("aria-label", "Takes");
+    ids.forEach(function (id, k) {
+      var r = el("div", "take"), h = H[id], live = S.take && S.take.id === id;
+      r.appendChild(el("span", "tl", "Take " + (k + 1)));
+      var b = el("div", "tb");
+      if (live) b.appendChild(el("span", null, S.take.phase === "hearing" ? "Listening back" : "Recording"));
+      else if (!h) b.appendChild(el("span", null, "Not recorded yet"));
+      else if (!h.text) { var c = MARK[h.marker] || ["Senti could not hear that take.", "Record again."]; var s = el("span", "ts"); s.appendChild(svg(G.bad)); s.appendChild(el("span", null, c[0] + " " + c[1])); b.appendChild(s); }
+      else {
+        b.appendChild(el("span", "tt", h.text));
+        var ok = hasName(h.text, name), v = el("span", "ts");
+        v.appendChild(svg(ok ? G.ok : G.bad)); v.appendChild(el("span", null, ok ? "Written as " + name + "." : "Not written as " + name + ". The test will try to fix that."));
+        b.appendChild(v);
+      }
+      r.appendChild(b);
+      if (h && !live && !S.take && next === null) r.appendChild(btn("again" + k, "Record again", "", function () { post({ type: "vc_start", id: id }); }));
+      else r.appendChild(el("span"));
+      box.appendChild(r);
+    });
+    m.appendChild(box);
+    var mic = (H[ids[0]] && H[ids[0]].marker === "__WF_MIC_DEAD__") || (H[ids[1]] && H[ids[1]].marker === "__WF_MIC_DEAD__");
+    if (mic) m.appendChild(markNote("__WF_MIC_DEAD__"));
+    var done = H[ids[0]] && H[ids[1]] && !S.take;
+    var last = i >= list.length;
+    foot([], [btn("next", last ? "Test the names" : "Next name", "big primary", function () { post({ type: "vc_next" }); }, !done)]);
+  }
+
+  function scrTesting(m) {
+    header("Testing on your recordings", "This can take a few minutes.");
+    var w = el("div", "wait"); w.appendChild(bars()); w.appendChild(el("span", null, "Senti is listening to your takes again.")); m.appendChild(w);
+    m.appendChild(el("p", null, "For each name, Senti adds it to its vocabulary, listens to that name's takes again, and checks that none of your other recordings got worse."));
+    m.appendChild(el("p", null, "Closing the window stops the test. Nothing is saved until you choose to."));
+    foot([], [btn("close", "Stop and close", "big", close)]);
+  }
+
+  var OUT = {
+    heard: function () { return "Senti already writes it."; },
+    fix: function (r) { return "Will write " + r.name + " when it hears “" + (r.heard || r.fix) + "”."; },
+    hint: function (r) { return "Will listen for " + r.name + "."; },
+    "not-helped": function () { return "Senti could not learn this one from these takes."; },
+    spelling: function (r) { return "Senti wrote it two ways" + (r.heard ? " (“" + r.heard + "” when you read it)" : "") + ". Check the spelling; nothing is saved for it."; },
+    "no-room": function () { return "Your vocabulary is full (12 names)."; },
+    dropped: function (r) { return "Left out: it made another recording worse" + (r.why ? " (" + r.why + ")" : "") + "."; },
+    "not-checked": function () { return "Not checked (took too long)."; },
+    "no-take": function () { return "Not tested: Senti did not hear both takes of this name."; },
+    unknown: function () { return "Not tested."; }
+  };
+  function scrSummary(m) {
+    if (S.err) {
+      header(S.err === "english" ? "The voice check works in English only" : "Testing did not finish", "Nothing was saved.");
+      m.appendChild(el("p", null, S.err === "english" ? "Senti's language changed while the test ran. Choose English in the Senti menu and run the voice check again." : "Close this window and run the voice check again from the Senti menu. If it keeps failing, choose Restart engine first."));
+      foot([], [closeBtn(true)]); return;
+    }
+    var rows = arr(S.rows);
+    if (!checkedInit) { checkedInit = true; rows.forEach(function (r) { if (r.status === "fix" || r.status === "hint") checked[r.name] = true; }); }
+    var can = rows.filter(function (r) { return r.status === "fix" || r.status === "hint"; });
+    header("What Senti learned", can.length ? "Choose what to keep. Saved names apply from your next dictation." : "Nothing here needs saving.");
+    var ul = el("ul", "rows");
+    rows.forEach(function (r, k) {
+      var li = el("li", "row"), pick = r.status === "fix" || r.status === "hint";
+      var text = el("div"), nm = el("span", "rn", r.name), out = el("p", "ro" + ((r.status === "dropped" || r.status === "not-helped" || r.status === "spelling") ? " warn" : ""), (OUT[r.status] || OUT.unknown)(r));
+      out.id = "ro" + k;
+      if (pick) {
+        var cb = el("input", "cb"); cb.type = "checkbox"; cb.id = "cb" + k; cb.checked = !!checked[r.name];
+        cb.setAttribute("aria-describedby", "ro" + k);
+        cb.addEventListener("change", function () { checked[r.name] = cb.checked; render(); focusId("cb" + k); });
+        var gc = el("span", "g"); gc.appendChild(cb); li.appendChild(gc);
+        var lb = el("label"); lb.htmlFor = "cb" + k; lb.appendChild(nm);
+        text.appendChild(lb); text.appendChild(out); li.appendChild(text);
+      } else {
+        var gs = el("span", "g"); gs.appendChild(svg(r.status === "heard" ? G.ok : (r.status === "dropped" || r.status === "not-helped") ? G.bad : G.none));
+        li.appendChild(gs); text.appendChild(nm); text.appendChild(out); li.appendChild(text);
+      }
+      ul.appendChild(li);
+    });
+    m.appendChild(ul);
+    if (can.length) m.appendChild(el("p", null, "Saved names go into replacements.txt, where you can change or remove them later. Senti can still mishear a name, especially in a noisy room."));
+    var n = can.filter(function (r) { return checked[r.name]; }).length;
+    if (!can.length) { foot([], [btn("save", "Continue", "big primary", function () { post({ type: "vc_nosave" }); })]); return; }
+    var save = btn("save", S.saving ? "Saving" : (n ? "Save " + (n === 1 ? "1 name" : n + " names") : "Save"), "big primary", function () {
+      post({ type: "vc_save", names: can.filter(function (r) { return checked[r.name]; }).map(function (r) { return r.name; }) });
+    }, !n || S.saving);
+    foot([btn("nosave", "Don’t save", "big", function () { post({ type: "vc_nosave" }); }, S.saving)], [save]);
+  }
+
+  function scrDone(m) {
+    var title = "Voice check done", lede;
+    if (S.err === "save") { title = "The names may not have been saved"; lede = "Senti could not confirm the save. Open replacements.txt to check, or run the voice check again."; }
+    else if (S.saved > 0) lede = "Saved " + (S.saved === 1 ? "1 name" : S.saved + " names") + ". Senti uses them from your next dictation.";
+    else if (S.declined) lede = "Nothing was saved.";
+    else lede = "No names to test, so nothing was saved.";
+    header(title, lede);
+    var n = el("div", "note"); n.appendChild(svg(G.lock));
+    n.appendChild(el("span", null, "Your recordings are deleted when you close this window. You can run the voice check again from the Senti menu."));
+    m.appendChild(n);
+    foot([], [closeBtn(true)]);
+  }
+
+  function scrError(m) {
+    header("The voice check could not start", "Its engine did not answer.");
+    m.appendChild(el("p", null, "Run install.sh again, then open Voice check from the Senti menu."));
+    foot([], [closeBtn(true)]);
+  }
+
+  function focusId(id) { var n = document.getElementById(id); if (n) n.focus(); }
+  function render() {
+    if (!S) return;
+    var active = document.activeElement && document.activeElement.id;
+    var selS = null, selE = null;
+    if (active === "name") { var ni = document.getElementById("name"); selS = ni.selectionStart; selE = ni.selectionEnd; }
+    var m = document.getElementById("main"); m.textContent = "";
+    if (S.err === "engine") scrError(m);
+    else if (S.step === "hello") scrHello(m);
+    else if (S.step === "read1") scrTake(m, "r1", "Read this sentence aloud", "Speak the way you normally do.", arr(S.sentences)[0], "Next", false);
+    else if (S.step === "read2") scrTake(m, "r2", "And this one", "Speak the way you normally do.", arr(S.sentences)[1], "Next", false);
+    else if (S.step === "question") scrTake(m, "q1", "What do you work on?", "Say it the way you would tell a colleague, with the names of the products, people or tools you use.", null, "Next", true);
+    else if (S.step === "names") scrNames(m);
+    else if (S.step === "nametakes") scrNameTakes(m);
+    else if (S.step === "testing") scrTesting(m);
+    else if (S.step === "summary") scrSummary(m);
+    else scrDone(m);
+    var moved = S.step !== prevStep || S.idx !== prevIdx;
+    if (moved) { prevStep = S.step; prevIdx = S.idx; m.scrollTop = 0; focusId("title"); }
+    else if (active) {
+      var n = document.getElementById(active);
+      if (n && !n.disabled) { n.focus(); if (active === "name" && selS != null) n.setSelectionRange(selS, selE); }
+      else if (active === "rec" || active === "next") focusId(document.getElementById("next") && !document.getElementById("next").disabled ? "next" : "rec");
+    }
+  }
+  function announce(old, nu) {
+    if (!old) return;
+    var ot = old.take, nt = nu.take;
+    if (nt && nt.phase === "recording" && !(ot && ot.phase === "recording")) say("Recording.");
+    if (ot && !nt) {
+      var h = obj(nu.heard)[ot.id];
+      if (h && h.text) say("Senti heard: " + h.text); else if (h) say((MARK[h.marker] || ["Senti could not hear that take."])[0]);
+    }
+    if (nu.step === "summary" && old.step !== "summary") say("Testing finished.");
+  }
+
+  window.senti = {
+    vc: function (state) {
+      var old = S; S = state || {}; gotAt = Date.now();
+      if (S.step !== "summary") { checkedInit = false; checked = {}; }
+      render(); announce(old, S);
+    }
+  };
+  setInterval(function () {
+    var t = document.getElementById("timer");
+    if (t && S && S.take && S.take.phase === "recording") t.textContent = fmt((S.take.elapsed || 0) + (Date.now() - gotAt) / 1000);
+  }, 250);
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== " " || e.repeat) return;
+    var tg = e.target, tag = tg && tg.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "BUTTON" || tag === "SELECT") return;
+    var r = document.getElementById("rec");
+    if (r && !r.disabled) { e.preventDefault(); r.click(); }
+  });
+  document.addEventListener("contextmenu", function (e) { if (!e.target || e.target.id !== "name") e.preventDefault(); });
+  document.addEventListener("dragover", function (e) { e.preventDefault(); });
+  document.addEventListener("drop", function (e) { e.preventDefault(); });
+  document.addEventListener("DOMContentLoaded", function () { post({ type: "vc_ready" }); });
+})();
+</script>
+</body>
+</html>
+]==]
+
 -- ── Launch/appearance ──────────────────────────────────────────────────
 hs.autoLaunch(true)
 hs.dockIcon(false)
@@ -3425,14 +4506,29 @@ wf.sessSweeper = hs.timer.doEvery(1800, function()
 end)
 wf.runScript({wf.SESSION, "sweep"}, "", nil)   -- and once at launch
 wf.loadRegistry()
+-- Voice check takes left by a crash or a reload with the window open: delete them now.
+if hs.fs.attributes(wf.VCDIR) then wf.vcClear("launch") end
+-- First run: the voice check opens once, on a fresh install only (see wf.freshInstall), BEFORE the
+-- key panel; the key panel's own first-run check then waits until the voice check window closes.
+if wf.freshInstall and not wf.prefs.voicecheck_seen and hs.fs.attributes(wf.VCSH) then
+  wf.prefs.voicecheck_seen = true; wf.savePrefs()
+  wf.vc.autoPending = true
+  wf.vcAutoTimer = hs.timer.doAfter(1.5, function()
+    wf.vcAutoTimer = nil; wf.vc.autoPending = nil
+    wf.openVoiceCheck(true)
+    if not wf.vc.view and wf.vc.deferKeys then wf.vc.deferKeys = nil; wf.firstRunKeys(wf.keys) end
+  end)
+end
 -- async; wf.keys stays nil (turns allowed) until it answers. On the first run with no key
 -- anywhere, open the key panel once; dictation works without it, so it never reopens.
-wf.refreshKeys(function(st)
+function wf.firstRunKeys(st)
   if not st or wf.prefs.panel_seen then return end
+  if wf.vc.view or wf.vc.autoPending then wf.vc.deferKeys = true; return end
   for _, p in ipairs(wf.PROVIDERS) do if st.keys[p].present then return end end
   wf.prefs.panel_seen = true; wf.savePrefs()
   wf.firstRunTimer = hs.timer.doAfter(1.5, function() wf.firstRunTimer = nil; wf.openPanel() end)
-end)
+end
+wf.refreshKeys(wf.firstRunKeys)
 wf.unmute()   -- a mute left behind by a crash or a reload mid-recording
 wf.log("=== init.lua loaded ===")
 -- Warm the JXA bridge (the first call costs about 90 ms, later ones about 20) off the paste path.

@@ -4,6 +4,28 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ## [Unreleased]
 
+### Added
+
+- A voice check: on a first install, before the key panel, a window (and the menu's **Voice check…**) has you
+  read 2 sentences, answer 1 question and say the names you use, each twice, then shows per name what Senti
+  will do and saves only what you keep. It never promises the names will always be right. Its engine
+  (`senti-voicecheck.sh`) hears short
+  takes through Senti's own dictation path, tests the names a person says on their own recordings and saves
+  only what passes and what they accept to `replacements.txt`. A name becomes a fix only when the same wrong
+  form came back twice and is not an ordinary word (macOS's spell checker decides, so modern words such as
+  "email" count as words; a form with a digit never becomes a fix), and a hint only when it fixes its own takes and makes no
+  other take worse (a repeated sentence, the name written where it was not said, or a new mistake). A name
+  the answer spells one way and its own takes another saves nothing, because a kept suggestion that Senti
+  misheard would otherwise teach it the misspelling. A line
+  `|Name` in `replacements.txt` now means "hint only": the name is offered to the speech model and nothing is
+  replaced, for names that are ordinary words (Linear). English and the whisper engine only; the takes stay
+  on the Mac and are deleted by `clear`.
+
+### Changed
+
+- The vocabulary hint Senti gives the speech model is cut at a whole name, never mid-word, and a long git
+  branch takes at most 40 of its 220 characters.
+
 ## [1.4.1] 2026-12-04
 
 ### Added

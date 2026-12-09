@@ -12,6 +12,7 @@ describes the code in this repository as of 17 November 2026.
 | Mode | What is sent | Where |
 |---|---|---|
 | **Dictate** (hold right ⌥) | Nothing. The audio goes to the speech server on `127.0.0.1`, on your Mac. | nowhere |
+| **Voice check** (first install, or the menu) | Nothing. Your takes go to the same speech server on `127.0.0.1`. | nowhere |
 | **Prompt** (hold right ⌘) | Your words. Senti's own instructions (from `prompts/`). With `WF_TARGET_NOTES=1` only (off by default), guidance for the model you are about to paste into, which names that model. A downscaled screenshot when **Use a screenshot in Prompt** is on (the default) and Hammerspoon has Screen Recording permission. | your provider |
 | **Prompt, heavy turn** | Everything above, plus fenced blocks of context: the project and task from the window title, this window's recent Senti turns, and your notes digests if notes are on. See the next section. | your provider |
 | **Prompt, heavy turn, Notion on** | A read of the Notion page you mapped to this project. The request carries the page id and your Notion token, nothing from your speech, screen or window title. | `api.notion.com` |
@@ -139,6 +140,8 @@ Some of this is sent, as the tables above say. The rest never leaves the Mac.
 | `~/.cache/senti/brain/notion-<page id>.txt` | The digest of a mapped Notion page, after the rules above (never the whole page). Mode 600 | Reused for 10 minutes (`WF_NOTION_TTL_MIN`), then deleted at the next read, the next right ⌘ press, or the session sweep at launch and every 30 minutes. All are deleted once Notion is turned off |
 | `~/.cache/senti/sessions/<window>.tsv` | Session memory: Prompt, Command and Context turns, the first 200 bytes of each, at most 12 per window. Mode 600 | Turns older than 24 hours are never recalled. Files are deleted 24 hours after their last turn, at launch and every 30 minutes while Senti runs |
 | `~/.cache/senti/mictest.wav` | The 1.2 second clip of the menu's microphone test | Swept like `capture.wav` |
+| `~/.cache/senti/voicecheck/<take>/` | The voice check's takes (the 2 sentences you read, your answer to its question, 2 takes per name, 40 seconds at most each) and what Senti heard. Folder mode 700 | Only while the voice check window is open: deleted when it closes, when Senti starts, and by the 60 second sweep whenever the window is not open |
+| `~/.config/senti/replacements.txt` (voice check lines) | The names you chose to save, under a dated `# Voice check` comment: a fix (`what Senti heard|Name`) or a name to listen for (`|Name`). No audio, no transcript | Until you edit the file |
 | `~/.cache/senti/muted-by-senti` | The ID of the output device while Senti has it muted (only with that option on) | Deleted when Senti unmutes it |
 | `~/.cache/senti/sox.pid`, `target.pref`, `allow-ipc` | The recorder's process ID, a destination model family you set by hand (Senti never writes it), the opt-in flag for `hs.ipc`. No speech | Until replaced or removed |
 | `~/.config/senti/eval/history.csv` | Scores and counts from eval runs you start yourself (`senti-eval.sh`). No prompt text | Until you delete it |
@@ -191,6 +194,10 @@ with your Keychain items, and about the speech models. See the README's Uninstal
 
 ## Changes
 
+- **1 December 2026 (unreleased):** a voice check (opened on a first install, or from the menu) records
+  short takes that go only to the speech server on your Mac, stay in `~/.cache/senti/voicecheck/` while its
+  window is open and are deleted when it closes. What you choose to save is written to `replacements.txt`;
+  nothing is sent anywhere.
 - **17 November 2026 (1.3):** Prompt mode no longer adds per-model notes by default, so Senti no
   longer reads Claude Code's session file or Codex's config, and no model guidance goes in a request.
   `WF_TARGET_NOTES=1` in `config.local.sh` turns both back on. A notes digest on a heavy turn is now
