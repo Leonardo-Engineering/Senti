@@ -3243,7 +3243,7 @@ function wf.armTap()
         end
       elseif code == wf.HOLD_FN then
         if flags.fn == true and wf.held == nil and wf.state == "idle" then
-          -- Fn dictates, fully local, like right ⌥ (owner, 9 Dec 2026: every Fn turn since 4 Dec had
+          -- Fn dictates, fully local, like right ⌥ (since 9 Dec 2026: as Command, Fn with nothing selected
           -- sent speech and a screenshot to the AI provider). ui.pref fn_command=1 restores Command.
           wf.held = code; wf.heldAt = hs.timer.secondsSinceEpoch(); wf.log("tap: Fn down")
           if wf.prefs and wf.prefs.fn_command then wf.snapAndCapture("command") else wf.beginCapture("verbatim") end

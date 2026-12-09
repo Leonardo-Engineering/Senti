@@ -4,6 +4,8 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ## [Unreleased]
 
+## [1.5.0] 2026-12-09
+
 ### Added
 
 - A voice check: on a first install, before the key panel, a window (and the menu's **Voice check…**) has you
@@ -47,7 +49,7 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 - A quick tap no longer pastes text. sox ignores the first stop signal until it is fully started, so on a
   tap it went on recording for up to 1.6 s after the key came up, and that audio was transcribed, sent and
-  pasted (seen twice in real use). Senti now keeps only what was recorded while the key was down, plus the
+  pasted (seen in real use). Senti now keeps only what was recorded while the key was down, plus the
   tail, and a tap with no audio at key-up is a tap.
 - The recorder sweep that runs at the start of a recording no longer stops the recorder that start just
   launched.
@@ -69,8 +71,8 @@ All notable changes to Senti. Dates are in US Eastern time.
 - A quiet "Thank you." (or "Thanks.", "Bye.") said alone in a hold of 1 second or more is typed again.
   The filter for whisper's stock phrase over silence averaged the whole clip, so on a long hold a quiet
   real phrase fell under its threshold and was dropped with no notice. The filter now applies only to
-  clips under 1 second, where every phrase whisper invented on the owner's recordings came from. The cost:
-  a long hold with nothing said whose only output is "Thank you." is typed (none of 2 such holds did that).
+  clips under 1 second, where every phrase whisper was seen to invent came from. The cost:
+  a long hold with nothing said whose only output is "Thank you." is typed.
   The log notes each such case with its length and loudness, never the text.
 - The prices of 3 OpenRouter models served by many hosts (Kimi K3.1 Pro, DeepSeek V4.1 Flash, GLM 5.3
   Flash) are now the median over their hosts, marked as an approximation; they were one host's price. The

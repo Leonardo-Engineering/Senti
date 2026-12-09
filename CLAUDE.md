@@ -466,7 +466,7 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
 |---|---|
 | Hold **right ⌥** | Dictate (verbatim, 100% local) |
 | Hold **right ⌘** | Prompt (rough idea → the same request written with care, nothing added; a screenshot only names what "this" points at and spells names) |
-| Hold **Fn (🌐)** | Dictate, like right ⌥ (since 9 Dec 2026, owner's call: every Fn turn from 4 Dec on had sent speech + a screenshot to OpenAI through Command → nothing selected → Prompt). `fn_command=1` in ui.pref restores Command |
+| Hold **Fn (🌐)** | Dictate, like right ⌥ (since 9 Dec 2026, owner's call: as Command, Fn with nothing selected sent speech + a screenshot to the AI provider through Command → Prompt). `fn_command=1` in ui.pref restores Command |
 | **⌃⌥C** | Command (transform selected text by voice; nothing selected → the Prompt path, `runCommand` → `runAIMode`) |
 | **⌃⌥V** | Context (screenshot + voice → context-aware reply/edit) |
 | `⌃⌥D` / `⌃⌥P` | hands-free toggle versions (⌃⌥C above is Command's only default key) |

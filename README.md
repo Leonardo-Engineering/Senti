@@ -50,7 +50,7 @@ You need:
   packages themselves, not counting libraries they pull in (measured 13 November 2026).
 
 The installer does not check the macOS version. Senti was tested on macOS 27.2.1, where the offline
-self-test passed on 4 December 2026 (1.4.1).
+self-test passed on 9 December 2026 (1.5.0).
 
 ```bash
 git clone https://github.com/Leonardo-Engineering/Senti.git ~/code/senti
