@@ -21,6 +21,11 @@ All notable changes to Senti. Dates are in US Eastern time.
   replaced, for names that are ordinary words (Linear). English and the whisper engine only; the takes stay
   on the Mac and are deleted by `clear`.
 
+- `WF_PROMPT_SHOT_EFFORT`, an opt-in reasoning effort for Prompt with a screenshot alone (unset, it follows
+  `WF_VISION_EFFORT`, low, so nothing changes by default; Context keeps its own). `none` was about 1 s faster
+  in testing but lost a corrected number in one test case more often than `low`, so it is not the default.
+  Set it in `~/.config/senti/config.local.sh`.
+
 ### Changed
 
 - **Fn now dictates, fully local, like right ⌥.** Before, holding Fn was Command mode: with text selected

@@ -660,7 +660,7 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
 
 Your settings go in `~/.config/senti/config.local.sh`, which no update touches. `config.sh` beside it
 holds the defaults and their explanations, and every update replaces it. Common settings: efforts
-(`WF_EFFORT`, `WF_VISION_EFFORT`), screenshot size (`WF_SHOT_PX`), the notes sources (`WF_BRAIN`,
+(`WF_EFFORT`, `WF_VISION_EFFORT`, and `WF_PROMPT_SHOT_EFFORT` for Prompt with a screenshot alone; see `config.sh` for what `none` there costs), screenshot size (`WF_SHOT_PX`), the notes sources (`WF_BRAIN`,
 `WF_BRAIN_RETRIEVE`, `WF_BRAIN_NOTION`), the recording tail (`WF_TAIL_MS`), the silence threshold
 (`WF_SILENCE_THOLD`, default 0.005; a transcript that is only "Thank you." or another stock phrase whisper writes over silence is dropped when the clip is under 1 s and that quiet: `WF_HALLUCINATION_RMS`, default 0.005) and the operating layer (`WF_OPERATING_LAYER=0` turns it off). The
 language is set in the menu bar; a `WF_LANG` line overrides the menu. Edit

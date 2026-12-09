@@ -425,6 +425,12 @@ E2="$(dry_field 'd["body"]["reasoning_effort"]' SENTI_MODEL=gpt-6.1-sol SENTI_EF
 E3="$(dry_field 'd["body"]["reasoning_effort"]' SENTI_MODEL=gpt-6-luna SENTI_EFFORT=none)"
 [ "$E1/$E2/$E3" = "low/low/none" ] && ok "effort clamps to what each model accepts (Claude none→low, gpt-6.1-sol none→low, luna none)" \
                                   || bad "effort clamp gave $E1/$E2/$E3"
+# Prompt with a screenshot has its own opt-in effort; Context keeps WF_VISION_EFFORT; unset, both are low.
+SHOTEFF() { dry_field 'd["body"]["reasoning_effort"]' SENTI_PROVIDER=openai SENTI_MODEL=gpt-6-luna SENTI_IMG="$IMGF" "$@"; }
+PE0="$(SHOTEFF SENTI_MODE=prompt)"; CE0="$(SHOTEFF SENTI_MODE=context)"
+PE1="$(SHOTEFF SENTI_MODE=prompt WF_PROMPT_SHOT_EFFORT=none)"; CE1="$(SHOTEFF SENTI_MODE=context WF_PROMPT_SHOT_EFFORT=none)"
+[ "$PE0/$CE0/$PE1/$CE1" = "low/low/none/low" ] && ok "WF_PROMPT_SHOT_EFFORT sets Prompt with a screenshot only; unset, both screenshot paths use low" \
+                                               || bad "screenshot efforts (prompt/context, unset then knob=none) gave $PE0/$CE0/$PE1/$CE1"
 
 echo "── key helper (senti-key.sh) ──"
 C1="$(canary set)"
