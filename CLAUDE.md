@@ -233,7 +233,7 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
 - **AI text + vision on OpenAI:** both go to **`gpt-6-luna`** since 2026-10-17: $0.10/$0.50
   per 1M vs gpt-5.6-luna's $0.20/$1.20, and it beat 5.6-luna 5-0-3 pairwise on the 8 eval
   cases while costing ~1/3 per text call at the same latency. Text runs at
-  `reasoning_effort: none`, vision and the judge at `low`. Earlier measurements (5.6-luna, with the KB layer): text ≈
+  `reasoning_effort: none`, vision and the judge at `low` (Prompt with a screenshot follows `WF_PROMPT_SHOT_EFFORT`, unset = `WF_VISION_EFFORT`; an opt-in since 9 Dec 2026, `none` lost a corrected value in its eval, so the default stays `low`). Earlier measurements (5.6-luna, with the KB layer): text ≈
   $0.0005/call, vision ≈ $0.0004 — gpt-6-luna should be roughly a third to a half of that
   (estimated from price and the A/B, not yet measured with the KB layer); vs gpt-4o-mini
   vision at 3.3s, **37k tokens** and $0.0056 (it tokenizes images far more expensively).

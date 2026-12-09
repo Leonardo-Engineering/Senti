@@ -172,14 +172,16 @@ WF_OPENAI_KEY="${WF_OPENAI_KEY:-$HOME/.config/senti/openai-key}"
 WF_EFFORT="${WF_EFFORT:-none}"
 # The judge (eval harness / pairwise compare) does comparative reasoning — pay for depth there.
 WF_JUDGE_EFFORT="${WF_JUDGE_EFFORT:-low}"
-# Vision (Prompt with a screenshot, and Context). At low the model thinks: on the owner's real screenshot
-# prompts (4-9 Dec 2026, 55 calls) a median 235 reasoning tokens (quartiles 146 and 326), not "~45 output
-# tokens either way" as this comment said before. none was measured for Prompt with a screenshot on 9 Dec
-# 2026 (eval/runs/prereg.md): about 1 s faster (median 1.74 s against 2.77 s, 20 alternated calls on a
-# calibrated terminal screenshot), but it lost a corrected value in both samples of one held-back case where
-# low lost it in one, which was the pre-registered stop rule, so low stays. WF_VISION_EFFORT=none in
-# config.local.sh makes that trade (it applies to Context too).
+# Vision, used by Context (⌃⌥V), and by Prompt with a screenshot unless WF_PROMPT_SHOT_EFFORT is set.
+# At low the model thinks: a median 235 reasoning tokens (quartiles 146 and 326) on real screenshot
+# prompts, not "~45 output tokens either way" as this comment said before.
 WF_VISION_EFFORT="${WF_VISION_EFFORT:-low}"
+# Prompt with a screenshot (opt-in; unset, it follows WF_VISION_EFFORT). none was measured on 9 Dec 2026
+# (eval/runs/prereg.md): about 1 s faster (median 1.74 s against 2.77 s, 20 alternated calls on a
+# calibrated terminal screenshot), but it lost a corrected value in both samples of one held-back case
+# where low lost it in one, which was the pre-registered stop rule, so the default stays low.
+# WF_PROMPT_SHOT_EFFORT=none in config.local.sh makes that trade for Prompt only; Context is unchanged.
+WF_PROMPT_SHOT_EFFORT="${WF_PROMPT_SHOT_EFFORT:-$WF_VISION_EFFORT}"
 # Screenshot long edge sent to the vision model. Measured cost/quality:
 #   1024 → 843 tok / $0.00088 (reads on-screen text, misses fine detail)
 #   1536 → 1880 tok / $0.00161 (reads exact commands/filenames — the default)

@@ -47,13 +47,18 @@ if [ "${WF_OPERATING_LAYER:-1}" = "1" ] && [ -f "$OP" ]; then
 $SYS"
 fi
 
-# Text and vision default to different efforts (vision benefits from a little reasoning;
-# a rewrite is pure transformation, see config.sh for the measurements).
+# Efforts (measurements in config.sh): a rewrite is a transformation (WF_EFFORT), Prompt with a
+# screenshot is the same rewrite with the screen as reference (WF_PROMPT_SHOT_EFFORT), and Context
+# reads the screen to write a reply (WF_VISION_EFFORT).
 IMG="${SENTI_IMG:-}"
 if [ -n "$IMG" ]; then
   [ -f "$IMG" ] || { echo "ai: image missing" >&2; printf ''; exit 1; }
   senti_ai_resolve vision
-  EFFORT="${SENTI_EFFORT:-${WF_VISION_EFFORT:-low}}"
+  if [ "${SENTI_MODE:-}" = "prompt" ]; then
+    EFFORT="${SENTI_EFFORT:-${WF_PROMPT_SHOT_EFFORT:-${WF_VISION_EFFORT:-low}}}"
+  else
+    EFFORT="${SENTI_EFFORT:-${WF_VISION_EFFORT:-low}}"
+  fi
 else
   senti_ai_resolve text
   EFFORT="${SENTI_EFFORT:-${WF_EFFORT:-none}}"
