@@ -1057,7 +1057,7 @@ else
     && ok "a screenshot that changed after key-down is downscaled again at key-up, never served the old copy" || bad "a changed screenshot got the stale prefetched copy ($V2)"
   printf 'prompt_screen=0\npanel_seen=1\n' > "$CFG/ui.pref"; /bin/rm -f "$WF_RUN"/ctx-*
   SENTI_SKEY=900009 SENTI_SLABEL="senti — x" bash "$CFG/senti-lib.sh" 2>/dev/null
-  [ ! -e "$WF_RUN/ctx-shot.jpg" ] && ok "with \"Use a screenshot in Prompt\" off, the prefetch makes no copy" || bad "the prefetch downscaled with the screenshot toggle off"
+  [ ! -e "$WF_RUN/ctx-shot.jpg" ] && ok "with \"Use Screenshots in Prompt\" off, the prefetch makes no copy" || bad "the prefetch downscaled with the screenshot toggle off"
   /bin/rm -f "$CFG/ui.pref" "$WF_RUN"/ctx-* "$WF_RUN/screen.png" "$WF_RUN/screen-small.jpg"
   # The cache sweep in senti.lua must cover the new files (ctx- prefix, .jpg).
   if [ "$CI" = 1 ]; then
@@ -1332,7 +1332,7 @@ vc clear >/dev/null 2>&1
 if [ -f "$SRC/senti.lua" ]; then   # a checkout (CI); the installed copy is checked as init.lua above
   VPAGE="$(/usr/bin/awk '/^wf.VOICE_HTML = \[==\[/{f=1} f{print} /^\]==\]/{if(f) exit}' "$SRC/senti.lua")"
   case "$VPAGE" in *"default-src 'none'"*) ok "voice check page: a CSP of default-src 'none' (no request can leave the page)" ;; *) bad "voice check page has no default-src 'none' CSP" ;; esac
-  /usr/bin/grep -q 'title = "Voice check…"' "$SRC/senti.lua" && ok "voice check: a menu item opens it again" || bad "voice check menu item missing"
+  /usr/bin/grep -q 'title = "Voice Check…"' "$SRC/senti.lua" && ok "voice check: a menu item opens it again" || bad "voice check menu item missing"
 fi
 case "$O1|$O3" in "Um, quiero um café."*"|Bom, um dia."*) ok "outside English, 'um' is kept as a word and only uh/erm/hmm are dropped" ;; *) bad "non-English cleanup gave '$O1' and '$O3'" ;; esac
 # Long dictations: the request asks for timestamps from 25 s up (without them whisper skipped

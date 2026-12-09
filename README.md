@@ -31,7 +31,7 @@ captured from the app's own window.
 
 <p align="center"><img src="assets/screenshots/key-panel.png" width="620" alt="The AI provider and key panel: OpenAI, Anthropic and OpenRouter on the left, a key field and Test key button, a note that keys go into the macOS Keychain, and the model list"></p>
 
-The "AI provider and key" panel opens from the menu bar on first run. Dictation needs no key. This
+The "AI provider and key" panel (menu bar → **AI → Provider and Key…**) opens on first run. Dictation needs no key. This
 image is rendered from the panel's own HTML in a browser.
 
 ## Install
@@ -101,18 +101,18 @@ shasum -a 256 -c SHA256SUMS
 **Hammerspoon**, not Senti:
 
 - **Accessibility** (to see the hold keys and type): usually prompted on first use.
-- **Microphone**: menu-bar icon → *Grant / test microphone* → Allow.
+- **Microphone**: menu-bar icon → *Troubleshooting → Test Microphone…* → Allow.
 - **Screen Recording** (only for Context, and for Prompt with screenshots): menu-bar icon → *Grant
   screen recording*, then relaunch Hammerspoon.
 
 **Language.** English by default. Pick another language, or automatic detection, in the menu bar
-(Language). Detection adds 0.3 to 0.8 seconds to each dictation. Any other Whisper language code works
+(**Dictation → Language**). Detection adds 0.3 to 0.8 seconds to each dictation. Any other Whisper language code works
 as `WF_LANG` in `~/.config/senti/config.local.sh` (`es`, `pt`, `zh`, `yue` and so on; a code Whisper
 does not know falls back to English). The opening phrases that ask for more context in
 Prompt mode ("think hard", "today let's work on") are English only.
 
 **Fast model (optional).** For a faster, English-only model, download it (148 MB) and switch in the
-menu bar (Speed, then Fast). This download is not checksum-verified:
+menu bar (**Dictation → Fast**). This download is not checksum-verified:
 
 ```bash
 curl -L -o ~/.local/share/whisper-models/ggml-base.en.bin \
@@ -124,7 +124,7 @@ whisper-cpp already installs. Measured on an M3 Pro on 15 November 2026, key-up 
 seconds against 0.50 for the default model, a 13 second clip 0.50 against 0.58, and a 21 second clip
 0.62 against 1.09. The gain is mostly on dictations longer than 14 seconds. It detects the language itself among 25 European ones (the Language menu does not steer it, and for any other language Senti uses the default model) and takes no vocabulary hint, so
 project names lean on your `replacements.txt`. Download the model (669 MB), check it, then pick
-Speed, then Parakeet in the menu bar. Senti uses Parakeet for dictations under 30 seconds and the default model for longer ones and whenever
+**Dictation → Parakeet** in the menu bar. Senti uses Parakeet for dictations under 30 seconds and the default model for longer ones and whenever
 Parakeet fails or takes longer than 10 seconds (`WF_PARAKEET_TIMEOUT`, 1 to 30). On real recorded speech the 2 engines were close in accuracy; the default model stays the default.
 
 ```bash
@@ -141,7 +141,7 @@ The model is NVIDIA's `parakeet-tdt-0.6b-v3` (CC-BY-4.0), converted by the whisp
 Dictation never needs a key. Prompt, Command and Context use your own key for one of the providers
 below. There are 2 safe ways to add it:
 
-- **The panel.** Menu bar → **AI provider and key…**. It opens by itself once, on the first run with
+- **The panel.** Menu bar → **AI → Provider and Key…**. It opens by itself once, on the first run with
   no key. Pick a provider, paste the key, and Senti saves it and checks it against the provider's free
   model or key list.
 - **The terminal.** Run this and paste the key at the hidden prompt:
@@ -169,7 +169,7 @@ shell history.
 ## Voice check
 
 New, not in a release yet (see CHANGELOG.md, Unreleased). On a first install, before the key panel, a short voice check opens (about 2 minutes; the menu bar's
-**Voice check…** runs it again). You read 2 sentences, answer 1 question, and say the names you use
+**Voice Check…** runs it again). You read 2 sentences, answer 1 question, and say the names you use
 (projects, tools, people), each twice: up to 10 names of up to 4 words and 40 characters, in plain letters, digits, spaces,
 `.`, `'` and `-` (no accented letters yet). Senti hears every take with its own dictation path, shows what it
 heard, and tests each name on your own recordings: a name it misheard becomes a fix only when the same wrong
@@ -179,7 +179,7 @@ said, or a new mistake). A name your answer spells one way and its own takes ano
 misheard, for example) saves nothing: check its spelling. You see the outcome for each name and choose
 what to save; nothing is written without your click. A dozen takes cannot show every mistake, so it does not promise any: you can edit the
 lines it adds to `replacements.txt` at any time. English and the whisper engine only. The takes stay on your
-Mac and are deleted when the window closes. With Parakeet as the speed setting, the check records with
+Mac and are deleted when the window closes. With Parakeet chosen under Dictation, the check records with
 whisper, and a saved name to listen for helps whisper only.
 
 ## Prompt mode: what you said, written with care
@@ -213,7 +213,7 @@ have typed if you had taken the time.
   against OpenRouter's public model list opens an issue when they fall behind (see CONTRIBUTING.md). `WF_TARGET_NOTES=1` in `config.local.sh` adds them back;
   Senti then picks them from the app in front, its window title, Claude Code's session file and
   Codex's config, all locally.
-- **It can see your screen.** With **Use a screenshot in Prompt** on (the default), Prompt mode also
+- **It can see your screen.** With **Use Screenshots in Prompt** on (the default), Prompt mode also
   sends a downscaled screenshot. The rewriter is told to use it for 2 things only: to name what
   "this" or "here" points at, and to spell a name or file that is visible, and never to add a task.
   With 1 unrelated screenshot in the tests, nothing from it got into a prompt. Turn it off in the menu
@@ -395,15 +395,18 @@ disappears. Things worth knowing:
   not a switch.
 - **While Senti is busy.** A hold key pressed while Senti is still writing the last result does not
   start a new recording: after 0.4 seconds it says so, and the earlier result is typed when you let go.
-  Speed, Language and Restart engine in the menu are refused while Senti is busy (a notice says so),
+  The speech model, Language and Restart Speech Engine in the menu are refused while Senti is busy (a notice says so),
   because changing them mid-turn would lose the words in flight: choose them again when it finishes.
 - **Another dictation tool on the same keys.** Senti checks whether Wispr Flow is running and warns you,
   because Wispr Flow's default dictation key is also Fn (on the Mac tested, its prompt shortcut also
   answered right ⌘).
 
-The menu-bar icon holds the language, the speed setting (Accurate, Fast or Parakeet), the AI provider,
-key and model, a switch to mute other audio while recording, your snippets, permissions and an engine
-restart.
+The menu-bar icon has a status line, **Paste Last Result**, and three groups: **Dictation** (Accurate,
+Fast or Parakeet, the language, Mute Sound While Recording, Edit Snippets…), **AI** (provider, key and
+model, Use Screenshots in Prompt, Show Last AI Request…) and **Keyboard Shortcuts**. Below them are
+**Voice Check…** and **Troubleshooting** (microphone and screen recording permissions, the hotkeys,
+Restart Speech Engine, the log). A stopped engine, hotkeys that are off, or another dictation tool on the
+same keys show up at the top.
 
 ## Speed
 
@@ -442,7 +445,7 @@ Every week, `tools/models-watch.py` compares the model list and the prompting no
 OpenRouter's public model list and opens an issue when they fall behind; a person updates them (see
 CONTRIBUTING.md, "Keeping the model knowledge current").
 
-Add a key for any of them in the menu bar ("AI provider and key...") or with
+Add a key for any of them in the menu bar (**AI → Provider and Key…**) or with
 `bash ~/.config/senti/senti-key.sh set <provider>`, then pick a model in the same menu.
 
 Prices are US dollars per 1 million tokens, from `ai-models.json`. OpenAI prices were checked on
@@ -572,7 +575,7 @@ be sent, without sending anything to your AI provider: `bash ~/.config/senti/sen
   screenshot if shrinking it fails), only to the provider you chose, and only when you press their key.
   With Notion on, a heavy Prompt turn also reads your mapped page from api.notion.com; that request
   carries the page id and your token, nothing you said. Nothing is uploaded in the background.
-- Menu bar → **AI → What the last AI request sent** shows what the last request carried, as names and
+- Menu bar → **AI → Show Last AI Request…** shows what the last request carried, as names and
   character counts.
 - Your speech, the system prompt and your keys never go on a command line, where any process could
   read them. The self-test checks this with canary strings.
@@ -670,7 +673,7 @@ repo; see CONTRIBUTING.md).
 `snippets.txt` holds phrases that type a fixed text when you say them on their own, one per line as
 `what you say | what to type` (`\n` is a line break). Add a line such as `my email | you@example.com`, say "my email" alone while dictating (right ⌥), and
 Senti types the address; say it inside a sentence and nothing changes. The file ships with examples
-commented out, and the menu bar has Edit snippets. The file is read on your Mac and never sent anywhere.
+commented out, and the menu bar has **Dictation → Edit Snippets…**. The file is read on your Mac and never sent anywhere.
 
 `bash ~/.config/senti/senti-selftest.sh` checks the whole install: the speech engine, a transcription
 round trip, the config version, keys (presence only), the icon build, session isolation and the

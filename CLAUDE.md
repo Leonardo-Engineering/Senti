@@ -588,7 +588,7 @@ SENTI_AI_DRYRUN=1 SENTI_PROVIDER=anthropic SENTI_IN=hi bash ~/.config/senti/sent
 ```
 
 Diagnostics no longer rely on `hs -c` (ipc is off by default — see Security model). Use the
-menu bar → **Write diagnostics to log**, or read the `diag:` line senti.lua writes at startup:
+menu bar → **Troubleshooting → Write Diagnostics to Log**, or read the `diag:` line senti.lua writes at startup:
 `grep 'diag:' ~/Library/Logs/senti.log | tail -1`. To reload, quit + `open -a Hammerspoon`
 (never `hs -c 'hs.reload()'` — it tears down the ipc socket mid-call and blocks forever). For
 live `hs -c` debugging, `touch ~/.cache/senti/allow-ipc` first, and remove it when done.
