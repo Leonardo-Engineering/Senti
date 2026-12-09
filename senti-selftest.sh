@@ -1304,11 +1304,37 @@ O3="$(say_as auto 'Bom, um dia.')";          A3="$(/usr/bin/grep -c '^language=a
 [ "$A1$A2$A3" = "111" ] && ok "each transcription request carries the chosen language (es, en, auto)" || bad "language in the request: es=$A1 en=$A2 auto=$A3"
 [ "$O2" = "Open the file. " ] || [ "$O2" = "Open the file." ] && ok "English keeps its filler rules" || bad "English cleanup gave '$O2'"
 # Whisper's stock phrase over a near-silent clip (a brushed key): dropped as a tap only when the WHOLE
-# transcript is the phrase AND the clip is quiet; the same words spoken aloud, or inside a sentence, stay.
-Q1="$(FAKE_RMS=0.0015 say_as en 'Thank you.')"; Q2="$(FAKE_RMS=0.0180 say_as en 'Thank you.')"
-Q3="$(FAKE_RMS=0.0015 say_as en 'Thank you for the update.')"; Q4="$(FAKE_RMS=0.0015 say_as en '...')"
+# transcript is the phrase AND the clip is under 1 s AND quiet; the same words spoken aloud, inside a
+# sentence, or in a hold of 1 s or more stay. FAKE_LEN is the length after the first 50 ms.
+Q1="$(FAKE_LEN=0.35 FAKE_RMS=0.0015 say_as en 'Thank you.')"; Q2="$(FAKE_LEN=0.35 FAKE_RMS=0.0180 say_as en 'Thank you.')"
+Q3="$(FAKE_LEN=0.35 FAKE_RMS=0.0015 say_as en 'Thank you for the update.')"; Q4="$(FAKE_LEN=0.35 FAKE_RMS=0.0015 say_as en '...')"
 [ "$Q1" = "__WF_TAP__" ] && [ "$Q4" = "__WF_TAP__" ] && ok "a stock phrase (\"Thank you.\", \"...\") on a quiet clip is dropped as a tap" || bad "stock phrase on a quiet clip gave '$Q1' and '$Q4'"
 case "$Q2|$Q3" in "Thank you.|Thank you for the update.") ok "a spoken \"Thank you.\" and a sentence that starts with it are typed" ;; *) bad "thank-you guard dropped real speech: '$Q2' / '$Q3'" ;; esac
+QL0="$( { /usr/bin/wc -l < "$WF_LOG"; } 2>/dev/null | /usr/bin/tr -d ' ')"; QL0="${QL0:-0}"   # never truncate: this may be the real log
+Q5="$(FAKE_LEN=0.90 FAKE_RMS=0.0015 say_as en 'Thank you.')"; Q6="$(FAKE_LEN=0.95 FAKE_RMS=0.0015 say_as en 'Thank you.')"
+Q7="$(FAKE_LEN=2.95 FAKE_RMS=0.0040 say_as en 'Thanks.')"
+[ "$Q5" = "__WF_TAP__" ] && [ "$Q6" = "Thank you." ] && [ "$Q7" = "Thanks." ] \
+  && ok "a quiet stock phrase in a hold of 1 s or more is typed (a quiet real \"thanks\" is never dropped); under 1 s it is a tap" \
+  || bad "stock phrase by clip length gave 0.95 s '$Q5', 1.0 s '$Q6', 3.0 s '$Q7'"
+QNEW="$(/usr/bin/tail -n +"$((QL0 + 1))" "$WF_LOG" 2>/dev/null)"
+QL="$(printf '%s\n' "$QNEW" | /usr/bin/grep -c 'clip kept, the gate covers clips under 1 s (RMS 0.00' || true)"
+if [ "$QL" = 2 ] && ! printf '%s\n' "$QNEW" | /usr/bin/grep -qi 'thank'; then ok "a kept long-hold stock phrase is logged with its length and RMS, never its text"
+else bad "long-hold stock phrase log: $QL lines, or the text reached the log"; fi
+# With the real sox: a quiet real phrase at the start and at the end of a 3.6 s hold both reach the
+# text, and a 0.4 s quiet tap is still dropped (quiet_phrase alone, on synthesized audio).
+RSOX="$(command -v sox || true)"; [ -z "$RSOX" ] && [ -x /opt/homebrew/bin/sox ] && RSOX=/opt/homebrew/bin/sox
+if [ -n "$RSOX" ]; then
+  QD="$HOME/.cache/senti/qp"; /bin/mkdir -p "$QD"
+  "$RSOX" -n -r 16000 -c 1 -b 16 "$QD/t.wav" synth 0.6 sine 440 vol 0.0045 2>/dev/null
+  "$RSOX" -n -r 16000 -c 1 -b 16 "$QD/s.wav" trim 0 3 2>/dev/null
+  "$RSOX" "$QD/t.wav" "$QD/s.wav" "$QD/start.wav" 2>/dev/null; "$RSOX" "$QD/s.wav" "$QD/t.wav" "$QD/end.wav" 2>/dev/null
+  "$RSOX" -n -r 16000 -c 1 -b 16 "$QD/tap.wav" synth 0.4 whitenoise vol 0.002 2>/dev/null
+  QPR="$(QD="$QD" WF_SOX="$RSOX" WF_LOG="$QD/log" bash -c 'log() { :; }; eval "$(/usr/bin/sed -n "/^quiet_phrase()/,/^}/p" "$0")"
+    for f in start end tap; do WF_AUDIO="$QD/$f.wav"; if quiet_phrase "Thank you."; then printf "%s=drop " "$f"; else printf "%s=keep " "$f"; fi; done' "$CFG/senti-dictate.sh")"
+  [ "$QPR" = "start=keep end=keep tap=drop " ] && ok "real audio: a quiet \"Thank you.\" at the start or end of a long hold is kept, a quiet 0.4 s tap is dropped" \
+    || bad "quiet_phrase on real audio gave '$QPR'"
+  /bin/rm -rf "$QD"
+else skip "no sox: quiet_phrase not checked on real audio"; fi
 # Built-in vocabulary: forms whisper writes for product names are fixed in English, never inside a
 # longer word, never when the user's replacements.txt names the same form, off with WF_VOCAB=0, and
 # not in other languages ("versal" is a Spanish word).

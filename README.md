@@ -658,7 +658,7 @@ Your settings go in `~/.config/senti/config.local.sh`, which no update touches. 
 holds the defaults and their explanations, and every update replaces it. Common settings: efforts
 (`WF_EFFORT`, `WF_VISION_EFFORT`), screenshot size (`WF_SHOT_PX`), the notes sources (`WF_BRAIN`,
 `WF_BRAIN_RETRIEVE`, `WF_BRAIN_NOTION`), the recording tail (`WF_TAIL_MS`), the silence threshold
-(`WF_SILENCE_THOLD`, default 0.005; a transcript that is only "Thank you." or another stock phrase whisper writes over silence is dropped when the clip is that quiet: `WF_HALLUCINATION_RMS`, default 0.005) and the operating layer (`WF_OPERATING_LAYER=0` turns it off). The
+(`WF_SILENCE_THOLD`, default 0.005; a transcript that is only "Thank you." or another stock phrase whisper writes over silence is dropped when the clip is under 1 s and that quiet: `WF_HALLUCINATION_RMS`, default 0.005) and the operating layer (`WF_OPERATING_LAYER=0` turns it off). The
 language is set in the menu bar; a `WF_LANG` line overrides the menu. Edit
 `replacements.txt` for vocabulary fixes (for example "cloud md" to `CLAUDE.md`) (each line is what Senti hears, a `|`, and what to type; case does not matter and a rule fires only on a whole word; a line `|Name`, with nothing before the bar, only asks the speech model to listen for Name and replaces nothing; the speech model hears only the first 12 names in the file, and Parakeet none). Senti also ships a
 built-in vocabulary, `vocabulary.txt`, in the same format: forms the speech model was seen writing for product

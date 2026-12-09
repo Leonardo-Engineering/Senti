@@ -194,17 +194,31 @@ build_bias() {
 # whose click clears the peak gate. Measured on the owner's real clips (4 Dec 2026, 314 clips through
 # this path): the 3 outputs that were only such a phrase came from clips under 0.5 s with an RMS of
 # 0.0012 to 0.0036 after the first 50 ms; every short clip with real words had 0.0053 or more, and a
-# real spoken "thanks" 0.018. So a WHOLE transcript that is one of these phrases, from a clip whose RMS
-# (key click left out) is under WF_HALLUCINATION_RMS (0.005), is dropped as a tap. The extra sox pass
-# runs only when the text is one of the phrases; no measurement means the text is kept (fail open).
-# Tried and rejected on the same clips: whisper's VAD (lost 62 words of one dictation, 57 clips worse
-# against 42 better) and trimming quiet audio at the end (109 clips worse against 15 better).
+# real spoken "thanks" 0.018. So a WHOLE transcript that is one of these phrases, from a clip under 1 s
+# whose RMS (key click left out) is under WF_HALLUCINATION_RMS (0.005), is dropped as a tap. The extra
+# sox pass runs only when the text is one of the phrases; no measurement means the text is kept (fail
+# open). Tried and rejected on the same clips: whisper's VAD (lost 62 words of one dictation, 57 clips
+# worse against 42 better) and trimming quiet audio at the end (109 clips worse against 15 better).
+# Clips of 1 s or more are never gated (9 Dec 2026): averaged over a long hold, a quiet real "thanks"
+# fell under 0.005 and was dropped with no notice. Every whole-phrase hallucination seen (3 of 314
+# clips on 4 Dec, 2 of 230 on 9 Dec) came from a clip under 0.5 s. A loudest-window measure was
+# tried and rejected: sox's `stats -w` RMS Pk is not a windowed maximum (a 0.6 s phrase at the
+# start of a 3.6 s hold read 0.0023, at the end 0.0151). The cost: a long hold with nothing said whose
+# only output is a stock phrase is typed (0 of 2 such holds did that on 9 Dec). Those are logged,
+# duration and RMS only, to calibrate on Senti's own recorder.
 quiet_phrase() {
   printf '%s' "$1" | /usr/bin/perl -e 'local $/; my $t = <STDIN>; $t = "" unless defined $t; $t =~ s/^\s+|\s+$//g;
     exit(($t =~ /^(?:thank you(?: very much)?|thanks|thank you for watching|thanks for watching|bye|you)[.!]*$/i || $t =~ /^\.+$/) ? 0 : 1)' || return 1
-  local rms
-  rms="$("$WF_SOX" "$WF_AUDIO" -n trim 0.05 stat 2>&1 | /usr/bin/awk '/^RMS[ \t]+amplitude/ { print $3; exit }')"
+  local st rms len
+  st="$("$WF_SOX" "$WF_AUDIO" -n trim 0.05 stat 2>&1)"
+  rms="$(printf '%s\n' "$st" | /usr/bin/awk '/^RMS[ \t]+amplitude/ { print $3; exit }')"
+  len="$(printf '%s\n' "$st" | /usr/bin/awk '/^Length \(seconds\)/ { print $3; exit }')"
   case "$rms" in ''|*[!0-9.e-]*) return 1 ;; esac
+  case "$len" in ''|*[!0-9.e-]*) return 1 ;; esac
+  if /usr/bin/awk -v l="$len" 'BEGIN { exit !(l + 0 >= 0.95) }'; then   # 1 s or more (the first 50 ms are trimmed)
+    log "silence gate: a stock phrase on a $(/usr/bin/awk -v l="$len" 'BEGIN { printf "%.2f", l + 0.05 }')s clip kept, the gate covers clips under 1 s (RMS $rms)"
+    return 1
+  fi
   /usr/bin/awk -v r="$rms" -v t="${WF_HALLUCINATION_RMS:-0.005}" 'BEGIN { exit !(r + 0 < t + 0) }'
 }
 
