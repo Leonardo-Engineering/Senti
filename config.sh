@@ -172,8 +172,13 @@ WF_OPENAI_KEY="${WF_OPENAI_KEY:-$HOME/.config/senti/openai-key}"
 WF_EFFORT="${WF_EFFORT:-none}"
 # The judge (eval harness / pairwise compare) does comparative reasoning — pay for depth there.
 WF_JUDGE_EFFORT="${WF_JUDGE_EFFORT:-low}"
-# Vision: reading a screen benefits from a little reasoning and it's cheap there
-# (~45 output tokens either way).
+# Vision (Prompt with a screenshot, and Context). At low the model thinks: on the owner's real screenshot
+# prompts (4-9 Dec 2026, 63 calls) a median 194 reasoning tokens (quartiles 83 and 312), not "~45 output
+# tokens either way" as this comment said before. none was measured for Prompt with a screenshot on 9 Dec
+# 2026 (eval/runs/prereg.md): about 1 s faster (median 1.74 s against 2.77 s, 20 alternated calls on a
+# calibrated terminal screenshot), but it lost a corrected value in both samples of one held-back case where
+# low lost it in one, which was the pre-registered stop rule, so low stays. WF_VISION_EFFORT=none in
+# config.local.sh makes that trade (it applies to Context too).
 WF_VISION_EFFORT="${WF_VISION_EFFORT:-low}"
 # Screenshot long edge sent to the vision model. Measured cost/quality:
 #   1024 → 843 tok / $0.00088 (reads on-screen text, misses fine detail)
