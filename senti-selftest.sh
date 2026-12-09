@@ -1506,7 +1506,16 @@ if [ "$CI" = 1 ]; then
   WATCHF="$HOME/.cache/senti/watch-fixture.json"
   printf '{"data":[{"id":"openai/gpt-6-luna","created":1,"name":"x","pricing":{"prompt":"0.0000001","completion":"0.0000009"}},{"id":"openai/gpt-7","created":4102444800,"name":"new","pricing":{"prompt":"0","completion":"0"}}]}' > "$WATCHF"
   WATCH="$(/usr/bin/python3 "$SRC/tools/models-watch.py" --offline "$WATCHF" 2>&1)"; /bin/rm -f "$WATCHF"
-  case "$WATCH" in *"List prices that changed"*"gpt-6-luna"*"New models"*"openai/gpt-7"*"CHANGES: "*) ok "the models watch reports a changed price, a missing model and a newer one from a fixture list" ;; *) bad "models watch output: $(printf '%s' "$WATCH" | /usr/bin/tail -3)" ;; esac
+  case "$WATCH" in *"Prices that changed"*"gpt-6-luna"*"New models"*"openai/gpt-7"*"CHANGES: "*) ok "the models watch reports a changed price, a missing model and a newer one from a fixture list" ;; *) bad "models watch output: $(printf '%s' "$WATCH" | /usr/bin/tail -3)" ;; esac
+  # OpenRouter rows with several hosts: the median over default-tier hosts that are up, never the cheapest.
+  WATCHE="$HOME/.cache/senti/watch-endpoints.json"
+  printf '{"data":[{"id":"z-ai/glm-5.3-flash","created":1,"name":"g","pricing":{"prompt":"0.00000004","completion":"0.00000008"}},{"id":"deepseek/deepseek-v4.1-flash","created":1,"name":"d","pricing":{"prompt":"0.00000005","completion":"0.0000002"}}]}' > "$WATCHF"
+  printf '{"z-ai/glm-5.3-flash":[{"status":0,"pricing":{"prompt":"0.00000004","completion":"0.00000008"}},{"status":0,"pricing":{"prompt":"0.00000015","completion":"0.0000005"}},{"status":0,"pricing":{"prompt":"0.0000002","completion":"0.0000006"}},{"status":0,"service_tier":"flex","pricing":{"prompt":"0.00000001","completion":"0.00000001"}}],"deepseek/deepseek-v4.1-flash":[{"status":0,"pricing":{"prompt":"0.0000001","completion":"0.0000003"}},{"status":0,"pricing":{"prompt":"0.0000003","completion":"0.0000012"}},{"status":-2,"pricing":{"prompt":"0.000009","completion":"0.000009"}},{"status":0,"pricing":{"prompt":"0.0000005","completion":"0.000002"}}]}' > "$WATCHE"
+  WATCH2="$(/usr/bin/python3 "$SRC/tools/models-watch.py" --offline "$WATCHF" --offline-endpoints "$WATCHE" 2>&1)"; /bin/rm -f "$WATCHF" "$WATCHE"
+  case "$WATCH2" in *'glm-5.3-flash` (openrouter)'*) bad "the models watch compared a many-host model with its cheapest host" ;;
+    *'`deepseek/deepseek-v4.1-flash` (openrouter): registry $0.206 in, $0.788 out; median over 3 OpenRouter hosts $0.3 in, $1.2 out'*)
+      ok "the models watch prices a many-host OpenRouter model at the median of its default-tier hosts that are up" ;;
+    *) bad "models watch median output: $(printf '%s' "$WATCH2" | /usr/bin/grep -i 'deepseek\|glm' | /usr/bin/head -3)" ;; esac
   /usr/bin/grep -q 'function wf.langMenu' "$SRC/senti.lua" && /usr/bin/grep -q '"lang", code' "$SRC/senti.lua" && ok "the menu has a language switch that goes through senti-model.sh" || bad "senti.lua has no language menu"
 fi
 echo "── no lost words ──"
@@ -1710,8 +1719,9 @@ if [ -f "$LUA_SRC" ]; then
   case "$EB" in *'wf.vcCur ~= nil'*'#(wf.vcQ or {}) > 0'*) ok "engine changes are refused while the voice check is hearing, testing or suggesting, not only while it records" ;;
     *) bad "wf.engineBusy lets the engine change while a voice check job runs" ;; esac
   /usr/bin/grep -qF 'if serverUp and tapOn and wf.micOK == true then add({ title = "Senti: Ready"' "$LUA_SRC" \
-    && /usr/bin/grep -qF 'add({ title = "Microphone Not Allowed", disabled = true })' "$LUA_SRC" \
-    && ok "the menu says Ready only with the microphone allowed" || bad "the menu can say Ready with the microphone blocked"
+    && /usr/bin/grep -qF 'add({ title = "Microphone Needs a Check", disabled = true })' "$LUA_SRC" \
+    && /usr/bin/grep -qF 'add({ title = "Test Microphone…", fn = function() wf.testMic() end })' "$LUA_SRC" \
+    && ok "the menu says Ready only with the microphone checked, else offers Test Microphone" || bad "the menu can say Ready with the microphone blocked"
   /usr/bin/grep -qF '"Fast (English Only, Not Used for "' "$LUA_SRC" && ok "the Fast item says when another language makes Senti use Accurate" \
     || bad "the Fast item looks in use while a non-English language loads Accurate"
   /usr/bin/grep -qF 'elseif wf.state == "idle" and not wf.vcTaking() then' "$LUA_SRC" && ok "a late microphone answer does not start a dictation during a voice check take" \

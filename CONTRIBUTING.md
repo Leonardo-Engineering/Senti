@@ -181,7 +181,12 @@ kept current for 1 more release so that a later variant can use them. The notes 
   `updated:` in the file's front matter. Keep the `## Inject` digest under about 900 characters: with the notes
   on, it is the family text sent with every prompt.
 - **Prices and new models.** Change `ai-models.json` (and its `checked` date), then the tables in
-  `README.md`. Prices for `openai` and `anthropic` rows come from the lab's own pricing page.
+  `README.md`. Prices for `openai` and `anthropic` rows come from the lab's own pricing page. An `openrouter`
+  row served by more than one host gets the median over the default-tier hosts that are up in
+  `https://openrouter.ai/api/v1/models/<id>/endpoints`, because OpenRouter's model list shows the cheapest
+  host and Senti's requests (sent with `data_collection: deny`) may land on any of them. It is an
+  approximation: mark it with `*` in the README. The watch flags such a row when the median moves by more
+  than 10%.
 - **Prove it.** Run the offline self-test, and for any change to prompting text run the eval in
   [Measuring Prompt mode](#measuring-prompt-mode) and compare with its noise row.
 

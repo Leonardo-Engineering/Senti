@@ -483,13 +483,17 @@ is picked from OpenRouter's catalog and its most-used models.
 | `anthropic/claude-opus-5.5` | Claude, most capable | $4.00 | $20.00 |
 | `google/gemini-3.8-flash` | Google Gemini, a lower-cost option | $0.825 | $4.125 |
 | `google/gemini-4-hydrogen` | Google's newest Gemini | $1.50 | $7.50 |
-| `moonshotai/kimi-k3.1-pro` | Moonshot's newest Kimi | $2.30 | $11.50 |
+| `moonshotai/kimi-k3.1-pro` | Moonshot's newest Kimi | $2.00* | $10.00* |
 | `x-ai/grok-4.7` | xAI's newest Grok | $2.00 | $6.00 |
 | `mistralai/mistral-large-4-0` | Mistral's newest large model | $0.70 | $2.10 |
 | `qwen/qwen3.8-omni-flash` | Qwen, fast and low cost | $0.15 | $0.47 |
 | `minimax/minimax-m3.1-flash` | MiniMax, fast and low cost | $0.15 | $0.60 |
-| `deepseek/deepseek-v4.1-flash` | DeepSeek, fast and very low cost | $0.14 | $0.42 |
-| `z-ai/glm-5.3-flash` | GLM, the lowest cost here | $0.04 | $0.078 |
+| `deepseek/deepseek-v4.1-flash` | DeepSeek, fast and low cost | $0.206* | $0.788* |
+| `z-ai/glm-5.3-flash` | GLM, fast and low cost | $0.15* | $0.50* |
+
+\* Many hosts serve these models at different prices (on 9 Dec 2026, Kimi from $0.24 to $4.60 per
+million input tokens). The figure is the median over the hosts OpenRouter lists, an approximation: what a
+request costs depends on which host serves it.
 
 Every OpenRouter request asks OpenRouter to use only model hosts that do not store or train on the
 data (`data_collection: deny`).

@@ -3075,28 +3075,30 @@ local function shortcutsMenu()
   }
 end
 
+-- Test Microphone: request authorization (prompts on first use), then record 1.2 s to check the signal.
+function wf.testMic()
+  hs.task.new(wf.AUTH, function(_, aout)
+    aout = (aout or ""):gsub("%s+","")
+    if aout ~= "AUTHORIZED" then
+      wf.grantMic(false); return
+    end
+    wf.micOK = true
+    wf.notify("Recording 1.2s… say something", 2)
+    hs.task.new(wf.BASH, function(_, out)
+      local amp = tonumber((out or ""):match("[%d%.]+")) or 0
+      if (out or ""):find("NO_MIC") or amp < 0.005 then
+        wf.notify(string.format("Very low signal (peak %.4f).\nCheck your input device / mic isn't muted.", amp), 5, wf.TONE.warn)
+      else
+        wf.notify(string.format("Microphone works (peak %.2f). You're set!", amp), 3, wf.TONE.ok)
+      end
+    end, {wf.DICTATE, "mictest"}):start()
+  end, {"--request"}):start()
+end
+
 -- Troubleshooting: permissions, the engine, the hotkeys, the log.
 local function troubleshootingMenu()
   return {
-    { title = "Test Microphone…", fn = function()
-        -- Step 1: request authorization (prompts on first use), then Step 2: verify capture.
-        hs.task.new(wf.AUTH, function(_, aout)
-          aout = (aout or ""):gsub("%s+","")
-          if aout ~= "AUTHORIZED" then
-            wf.grantMic(false); return
-          end
-          wf.micOK = true
-          wf.notify("Recording 1.2s… say something", 2)
-          hs.task.new(wf.BASH, function(_, out)
-            local amp = tonumber((out or ""):match("[%d%.]+")) or 0
-            if (out or ""):find("NO_MIC") or amp < 0.005 then
-              wf.notify(string.format("Very low signal (peak %.4f).\nCheck your input device / mic isn't muted.", amp), 5, wf.TONE.warn)
-            else
-              wf.notify(string.format("Microphone works (peak %.2f). You're set!", amp), 3, wf.TONE.ok)
-            end
-          end, {wf.DICTATE, "mictest"}):start()
-        end, {"--request"}):start()
-      end },
+    { title = "Test Microphone…", fn = function() wf.testMic() end },
     { title = "Allow Screen Recording…", tooltip = "Context mode, and screenshots in Prompt mode.", fn = function()
         hs.execute("/usr/sbin/screencapture -x -m '" .. wf.SHOT .. "' 2>/dev/null")  -- nudges the prompt
         wf.notify("System Settings ▸ Privacy ▸ Screen Recording →\nenable Hammerspoon, then relaunch it", 5, wf.TONE.warn)
@@ -3132,10 +3134,11 @@ local function menu()
     add({ title = "Hotkeys Are Off", disabled = true })
     add({ title = "Turn On Hotkeys", fn = rearmHotkeys })
   end
-  -- Ready only with the microphone allowed: with it blocked every dictation comes back empty.
+  -- Ready only with the microphone checked: permission not granted yet, or a recording that came back
+  -- silent (a muted or missing input), both leave micOK unset. Test Microphone covers both.
   if wf.micOK ~= true then
-    add({ title = "Microphone Not Allowed", disabled = true })
-    add({ title = "Allow the Microphone…", fn = function() wf.grantMic(false) end })
+    add({ title = "Microphone Needs a Check", disabled = true })
+    add({ title = "Test Microphone…", fn = function() wf.testMic() end })
   end
   if serverUp and tapOn and wf.micOK == true then add({ title = "Senti: Ready", disabled = true }) end
   local rival = wf.keyClash()
