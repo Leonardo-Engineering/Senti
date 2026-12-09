@@ -2544,7 +2544,10 @@ function wf.runVision(raw, kind, turn)
       wf.setPrivateClipboard(raw)
       wf.notify(wf.aiNotice(exitCode, kind, true), 6, wf.TONE.warn)
     else
-      wf.insert((out or ""):gsub("%s+$", ""))
+      -- gsub returns (text, count): passed straight on, the count landed in insert's `exact`
+      -- and every screenshot-path result lost its trailing space (since 15 Nov 2026).
+      local txt = (out or ""):gsub("%s+$", "")
+      wf.insert(txt)
     end
     wf.sweepCache()   -- the screenshot is a picture of your screen; don't let it linger
   end)

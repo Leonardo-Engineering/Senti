@@ -551,7 +551,12 @@ hostile input, not a remote attacker. Verified defenses — don't regress them:
   forever into a `capture.wav` the sweep has unlinked (2026-10-17: three 8-day orphans, ~35 GB
   invisible to `du`, mic held open). `stop_sox` re-sends INT then KILLs; `reap_orphans` (keyed
   on the WAV path, not the pidfile) clears leftovers on every `start`/`cancel`. Census hidden
-  disk with `lsof +L1`.
+  disk with `lsof +L1`. The same ignored INT made sox record up to 1.6 s AFTER key-up, and a
+  tap pasted AI text (2 of 6 quick taps, 6 and 9 Dec 2026): when `stop_sox` needed the second
+  INT (`SOX_RETRIED`), `stop` trims the WAV back to its size at key-up plus the tail, and with
+  no audio at key-up returns `__WF_TAP__`. Never trim on size alone (on-disk size lags the mic
+  by a buffer). `start` passes the pid it launched to its own sweep: on a tap, `stop` removes
+  the pidfile first and the sweep used to stop the new recorder.
 - **Image downscale uses `sips`**, not PIL — `/usr/bin/python3` has no Pillow.
 - **`security -i` exits 0 even when the command failed** (measured: a missing keychain path).
   Only a read-back proves a Keychain write. And a read from a LOCKED keychain blocks on a
