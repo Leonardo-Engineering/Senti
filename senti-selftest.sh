@@ -1170,7 +1170,9 @@ WF_SOX="$FSOX3" WF_SOUNDS=0 bash "$CFG/senti-dictate.sh" start >/dev/null 2>&1; 
 T3A="$(/usr/bin/stat -f %z "$HOME/.cache/senti/capture.wav" 2>/dev/null || echo 0)"
 WF_SOX="$FSOX3" WF_SOUNDS=0 WF_TAIL_MS=0 WF_URL="http://127.0.0.1:1" bash "$CFG/senti-dictate.sh" stop >/dev/null 2>&1
 T3B="$(/usr/bin/stat -f %z "$HOME/.cache/senti/capture.wav" 2>/dev/null || echo 0)"
-[ $((T3B - T3A)) -lt 4096 ] && [ $((T3B - T3A)) -gt -4096 ] && /usr/bin/grep -q 'stop: trimmed' "$WF_LOG" \
+# The test reads the size a moment before stop does, so a block or two may land in between on a
+# busy machine; untrimmed, the slow recorder adds about 25,600 bytes (0.8 s).
+[ $((T3B - T3A)) -lt 12000 ] && [ $((T3B - T3A)) -gt -4096 ] && /usr/bin/grep -q 'stop: trimmed' "$WF_LOG" \
   && ok "a slow-to-stop recorder's audio after key-up is trimmed off ($((T3B - T3A)) bytes from the key-up size)" \
   || bad "audio after key-up kept: $T3A bytes at key-up, $T3B after stop"
 LEFT3=0; PSL="$(/bin/ps -Ao command=)"; case "$PSL" in *"$FSOX3 -d "*) LEFT3=1 ;; esac
@@ -1207,6 +1209,16 @@ done
 [ "$NEWOK" = 1 ] && ok "a stop still in its tail leaves a newer recording running" \
   || bad "the old stop ended a recording started during its tail (or the case was not reached)"
 /bin/rm -f "$FSOX3"
+# The voice check's clear: a take recorder that outlived its folder (a window closed while the take
+# was starting) must still be stopped, or it records into a deleted file with the mic open.
+VCT="$HOME/.cache/senti/voicecheck/r1"; /bin/mkdir -p "$VCT"
+"$FSOX" -d -D --buffer 2048 -q -r 16000 -c 1 -b 16 -e signed-integer "$VCT/capture.wav" >/dev/null 2>&1 &
+VCP=$!; for _i in $(/usr/bin/seq 1 50); do [ -s "$VCT/capture.wav" ] && break; /bin/sleep 0.02; done
+/bin/rm -rf "$HOME/.cache/senti/voicecheck"
+WF_SOX="$FSOX" bash "$CFG/senti-voicecheck.sh" clear >/dev/null 2>&1
+VCA=0; /bin/kill -0 "$VCP" 2>/dev/null && VCA=1; /bin/kill -KILL "$VCP" 2>/dev/null; wait "$VCP" 2>/dev/null
+[ "$VCA" = 0 ] && ok "the voice check's clear stops a take recorder whose folder is already gone" \
+  || bad "a take recorder outlived the voice check's clear (mic held open)"
 /bin/rm -f "$FSOX" "$HOME/.cache/senti/capture.wav"
 if [ "$CI" = 1 ]; then
   { /usr/bin/grep -q 'function wf.deliver' "$SRC/senti.lua" && /usr/bin/grep -q 'function wf.pasteVerdict' "$SRC/senti.lua" \
@@ -1666,6 +1678,23 @@ printf 'plain text' > "$EA/sel-plain.txt"; printf 'Plain text.' > "$EA/want-plai
 HOME="$EA" FAKE_OUT="<r>Plain text.</r>" SENTI_IN="fix it" bash "$EA/.config/senti/senti-command.sh" "" "$EA/sel-plain.txt" > "$EA/out-plain.txt" 2>/dev/null
 cmp -s "$EA/want-plain.txt" "$EA/out-plain.txt" && ok "a selection with no indentation and no trailing newline gets the answer unchanged" \
   || bad "a plain selection's answer was changed: $(/usr/bin/od -c "$EA/out-plain.txt" | head -2 | tr -s ' ')"
+# Voice check and menu follow-ups (9 Dec 2026).
+if [ -f "$LUA_SRC" ]; then
+  EB="$(/usr/bin/sed -n '/^function wf.engineBusy/,/^end/p' "$LUA_SRC")"
+  case "$EB" in *'wf.vcCur ~= nil'*'#(wf.vcQ or {}) > 0'*) ok "engine changes are refused while the voice check is hearing, testing or suggesting, not only while it records" ;;
+    *) bad "wf.engineBusy lets the engine change while a voice check job runs" ;; esac
+  /usr/bin/grep -qF 'if serverUp and tapOn and wf.micOK == true then add({ title = "Senti: Ready"' "$LUA_SRC" \
+    && /usr/bin/grep -qF 'add({ title = "Microphone Not Allowed", disabled = true })' "$LUA_SRC" \
+    && ok "the menu says Ready only with the microphone allowed" || bad "the menu can say Ready with the microphone blocked"
+  /usr/bin/grep -qF '"Fast (English Only, Not Used for "' "$LUA_SRC" && ok "the Fast item says when another language makes Senti use Accurate" \
+    || bad "the Fast item looks in use while a non-English language loads Accurate"
+  /usr/bin/grep -qF 'elseif wf.state == "idle" and not wf.vcTaking() then' "$LUA_SRC" && ok "a late microphone answer does not start a dictation during a voice check take" \
+    || bad "the mic probe's answer can start a dictation while a voice check take records"
+fi
+if [ -f "$SRC/README.md" ]; then
+  /usr/bin/grep -q '\*Grant$' "$SRC/README.md" && bad "README still names the old Grant screen recording menu item" \
+    || ok "README names the current Allow Screen Recording item"
+fi
 # Fn dictates, fully local (9 Dec 2026); ui.pref fn_command=1 brings back Command.
 if [ -f "$LUA_SRC" ]; then
   FNB="$(/usr/bin/sed -n '/elseif code == wf.HOLD_FN then/,/elseif flags.fn ~= true/p' "$LUA_SRC")"
