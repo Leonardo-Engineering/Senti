@@ -60,6 +60,12 @@ All notable changes to Senti. Dates are in US Eastern time.
   a take was starting cannot leave the microphone recording.
 - A microphone permission answer that arrives during a voice check take no longer starts a dictation.
 - The README's Screen Recording step names the menu item as it is now.
+- A quiet "Thank you." (or "Thanks.", "Bye.") said alone in a hold of 1 second or more is typed again.
+  The filter for whisper's stock phrase over silence averaged the whole clip, so on a long hold a quiet
+  real phrase fell under its threshold and was dropped with no notice. The filter now applies only to
+  clips under 1 second, where every phrase whisper invented on the owner's recordings came from. The cost:
+  a long hold with nothing said whose only output is "Thank you." is typed (none of 2 such holds did that).
+  The log notes each such case with its length and loudness, never the text.
 
 ## [1.4.1] 2026-12-04
 
