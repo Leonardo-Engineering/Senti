@@ -1666,6 +1666,21 @@ printf 'plain text' > "$EA/sel-plain.txt"; printf 'Plain text.' > "$EA/want-plai
 HOME="$EA" FAKE_OUT="<r>Plain text.</r>" SENTI_IN="fix it" bash "$EA/.config/senti/senti-command.sh" "" "$EA/sel-plain.txt" > "$EA/out-plain.txt" 2>/dev/null
 cmp -s "$EA/want-plain.txt" "$EA/out-plain.txt" && ok "a selection with no indentation and no trailing newline gets the answer unchanged" \
   || bad "a plain selection's answer was changed: $(/usr/bin/od -c "$EA/out-plain.txt" | head -2 | tr -s ' ')"
+# Fn dictates, fully local (9 Dec 2026); ui.pref fn_command=1 brings back Command.
+if [ -f "$LUA_SRC" ]; then
+  FNB="$(/usr/bin/sed -n '/elseif code == wf.HOLD_FN then/,/elseif flags.fn ~= true/p' "$LUA_SRC")"
+  case "$FNB" in *'if wf.prefs and wf.prefs.fn_command then wf.snapAndCapture("command") else wf.beginCapture("verbatim") end'*)
+      ok "hold Fn dictates locally (no screenshot, no AI call) unless ui.pref says fn_command=1" ;;
+    *) bad "the Fn hold key does not start a local dictation by default" ;; esac
+  PUP="$(/usr/bin/sed -n '/^function wf.parseUIPref/,/^end/p;/^function wf.serializeUIPref/,/^end/p' "$LUA_SRC")"
+  case "$PUP" in *'k == "fn_command"'*'"fn_command="'*) ok "ui.pref reads and writes fn_command" ;;
+    *) bad "ui.pref does not read and write fn_command (saving any setting would drop it)" ;; esac
+  LUA="$(command -v lua || true)"; [ -z "$LUA" ] && [ -x /opt/homebrew/bin/lua ] && LUA=/opt/homebrew/bin/lua
+  if [ -n "$LUA" ]; then
+    FNRT="$(printf 'wf = {}\n%s\nlocal p = wf.parseUIPref("fn_command=1\\n")\nlocal q = wf.parseUIPref(wf.serializeUIPref(p))\nlocal d = wf.parseUIPref("")\nio.write(tostring(p.fn_command), tostring(q.fn_command), tostring(d.fn_command), tostring(q.prompt_screen))\n' "$PUP" | "$LUA" - 2>&1)"
+    [ "$FNRT" = "truetruefalsetrue" ] && ok "fn_command survives a save and defaults to off" || bad "fn_command round trip gave '$FNRT'"
+  else skip "no lua interpreter: the fn_command round trip not run"; fi
+fi
 # gsub returns (text, count): passed straight to wf.insert, the count became `exact` and the
 # screenshot path lost its trailing space (15 Nov to 9 Dec 2026).
 if [ -f "$LUA_SRC" ]; then

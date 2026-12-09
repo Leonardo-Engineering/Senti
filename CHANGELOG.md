@@ -23,6 +23,11 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ### Changed
 
+- **Fn now dictates, fully local, like right ⌥.** Before, holding Fn was Command mode: with text selected
+  it edited the selection, and with nothing selected it sent your words and a screenshot to your AI
+  provider to write a prompt. If you hold Fn over selected text now, Senti types your dictation over it.
+  Command is on ⌃⌥C (press, speak, press again). To get the old Fn back, add the line `fn_command=1` to
+  `~/.config/senti/ui.pref` and reload Hammerspoon.
 - The vocabulary hint Senti gives the speech model is cut at a whole name, never mid-word, and a long git
   branch takes at most 40 of its 220 characters.
 - The menu-bar menu is shorter: one status line, **Paste Last Result**, three groups (**Dictation**, **AI**,

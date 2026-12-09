@@ -464,9 +464,10 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
 |---|---|
 | Hold **right ⌥** | Dictate (verbatim, 100% local) |
 | Hold **right ⌘** | Prompt (rough idea → the same request written with care, nothing added; a screenshot only names what "this" points at and spells names) |
-| Hold **Fn (🌐)** | Command (transform selected text by voice). Nothing selected → runs the Prompt path (`runCommand` → `runAIMode`); the owner used Fn this way 15 of 15 turns on 15 Nov 2026 |
+| Hold **Fn (🌐)** | Dictate, like right ⌥ (since 9 Dec 2026, owner's call: every Fn turn from 4 Dec on had sent speech + a screenshot to OpenAI through Command → nothing selected → Prompt). `fn_command=1` in ui.pref restores Command |
+| **⌃⌥C** | Command (transform selected text by voice; nothing selected → the Prompt path, `runCommand` → `runAIMode`) |
 | **⌃⌥V** | Context (screenshot + voice → context-aware reply/edit) |
-| `⌃⌥D` / `⌃⌥P` / `⌃⌥C` | hands-free toggle versions |
+| `⌃⌥D` / `⌃⌥P` | hands-free toggle versions (⌃⌥C above is Command's only default key) |
 | say a snippet phrase alone | Dictate types its text (`snippets.txt`, `wf.snippet`; whole-utterance match only, verbatim mode only, log has the length never the text) |
 | `⌃⌥L` | paste the last result again (memory only, 5 min TTL, cleared on screen lock; a file-local `LAST`, never on `wf.*`) |
 
@@ -542,7 +543,7 @@ hostile input, not a remote attacker. Verified defenses — don't regress them:
   hold-to-talk silently dies. A 5s watchdog re-arms it. Don't make it file-local.
 - **macOS ships bash 3.2:** referencing an empty array under `set -u` throws. Use
   `"${ARR[@]+"${ARR[@]}"}"`. sed/awk are **BSD**, not GNU — no `-i ''`-free in-place, no `\U`, etc.
-- **No right-Control key** on MacBooks (keycode 62 doesn't fire) — command mode uses **Fn (63)**.
+- **No right-Control key** on MacBooks (keycode 62 doesn't fire) — the third hold key is **Fn (63)** (Dictate since 9 Dec 2026; Command with `fn_command=1`).
 - **Silence gate fails open:** only skip a clip when the peak is *confidently* below threshold;
   an empty/unparsed peak must transcribe, not drop. (Kills Whisper's "Thank you." hallucination
   without eating real speech.)

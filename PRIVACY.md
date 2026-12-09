@@ -5,18 +5,18 @@ The 3 AI modes (Prompt, Command and Context) send text, and sometimes a screensh
 provider you chose, and only when you use them.
 
 This page lists exactly what leaves your Mac, what Senti reads, what it stores and for how long. It
-describes the code in this repository as of 17 November 2026.
+describes the code in this repository as of 9 December 2026.
 
 ## What leaves your Mac
 
 | Mode | What is sent | Where |
 |---|---|---|
-| **Dictate** (hold right ⌥) | Nothing. The audio goes to the speech server on `127.0.0.1`, on your Mac. | nowhere |
+| **Dictate** (hold right ⌥ or Fn) | Nothing. The audio goes to the speech server on `127.0.0.1`, on your Mac. | nowhere |
 | **Voice check** (first install, or the menu) | Nothing. Your takes go to the same speech server on `127.0.0.1`. | nowhere |
 | **Prompt** (hold right ⌘) | Your words. Senti's own instructions (from `prompts/`). With `WF_TARGET_NOTES=1` only (off by default), guidance for the model you are about to paste into, which names that model. A downscaled screenshot when **Use Screenshots in Prompt** is on (the default) and Hammerspoon has Screen Recording permission. | your provider |
 | **Prompt, heavy turn** | Everything above, plus fenced blocks of context: the project and task from the window title, this window's recent Senti turns, and your notes digests if notes are on. See the next section. | your provider |
 | **Prompt, heavy turn, Notion on** | A read of the Notion page you mapped to this project. The request carries the page id and your Notion token, nothing from your speech, screen or window title. | `api.notion.com` |
-| **Command** (hold Fn) | With text selected: your words and that text, no screenshot. With nothing selected it works as Prompt mode and sends what Prompt mode sends. | your provider |
+| **Command** (⌃⌥C; hold Fn if you set `fn_command=1`) | With text selected: your words and that text, no screenshot. With nothing selected it works as Prompt mode and sends what Prompt mode sends. | your provider |
 | **Context** (⌃⌥V) | Your words and a downscaled screenshot. Context always takes one, because reading the screen is what it is for. | your provider |
 
 "Your provider" is the one host of the provider you picked: `api.openai.com`, `api.anthropic.com`
@@ -103,8 +103,9 @@ Some of this is sent, as the tables above say. The rest never leaves the Mac.
   until the sound is back, so a crash cannot leave you muted.
 - Whether Wispr Flow is running (8 seconds after launch and when the menu opens), to warn you that both
   tools listen on the same keys.
-- Fn takes a screenshot at key-down when "Use Screenshots in Prompt" is on, because Senti does not know
-  yet whether text is selected. With a selection the screenshot is not sent, and it is deleted with the
+- Command (⌃⌥C, or Fn with `fn_command=1`) takes a screenshot when it starts if "Use Screenshots in
+  Prompt" is on, because Senti does not know yet whether text is selected. Fn as Dictate (the default)
+  takes none. With a selection the screenshot is not sent, and it is deleted with the
   turn's other files.
 - The optional Parakeet engine runs on your Mac like the default one: the recording goes to a local
   program (`parakeet-cli`) and nowhere else. Downloading its model is a request you make yourself.
