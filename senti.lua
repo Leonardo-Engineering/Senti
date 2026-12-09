@@ -2843,7 +2843,7 @@ function wf.beginCapture(m)
       wf.micOK = true
       if heldAtStart ~= nil and wf.held ~= heldAtStart then
         wf.log("mic probe answered after key-up — not recording")
-      elseif wf.state == "idle" then
+      elseif wf.state == "idle" and not wf.vcTaking() then
         wf.record()
       end
     elseif out == "NOTDETERMINED" then
@@ -3027,7 +3027,8 @@ local function dictationMenu(curModel, curLang)
         wf.notify("Switching to Accurate model…")
         hs.task.new(wf.BASH, function() wf.notify("Accurate mode on", 2) end, {wf.MODELSH, "accurate"}):start()
       end },
-    { title = "Fast (English Only)", checked = (curModel == "fast"),
+    { title = en and "Fast (English Only)" or ("Fast (English Only, Not Used for " .. wf.langName(curLang) .. ")"),
+      checked = (curModel == "fast"),
       tooltip = en and "Whisper base.en: quicker, English only." or ("Whisper base.en is English only, so " .. wf.langName(curLang) .. " uses Accurate."),
       fn = function()
         if wf.engineBusy() then return end
@@ -3131,7 +3132,12 @@ local function menu()
     add({ title = "Hotkeys Are Off", disabled = true })
     add({ title = "Turn On Hotkeys", fn = rearmHotkeys })
   end
-  if serverUp and tapOn then add({ title = "Senti: Ready", disabled = true }) end
+  -- Ready only with the microphone allowed: with it blocked every dictation comes back empty.
+  if wf.micOK ~= true then
+    add({ title = "Microphone Not Allowed", disabled = true })
+    add({ title = "Allow the Microphone…", fn = function() wf.grantMic(false) end })
+  end
+  if serverUp and tapOn and wf.micOK == true then add({ title = "Senti: Ready", disabled = true }) end
   local rival = wf.keyClash()
   if rival then
     add({ title = rival .. " Uses the Same Keys", fn = function()
@@ -3175,9 +3181,16 @@ end
 
 -- Switching the speech model or restarting the engine reloads the server. During a recording or a
 -- working turn that fails the transcription in flight and the words are lost, so refuse until idle.
+-- The voice check uses the engine between takes too (hearing, testing names, suggesting): a
+-- restart or a model or language change then turns its results into wrong verdicts.
 function wf.engineBusy()
-  if wf.state == "idle" and not wf.vcTaking() then return false end
-  wf.notify("Senti is busy.\nChange the engine when this one finishes.", 3)
+  local vcBusy = wf.vcTaking() or wf.vcCur ~= nil or #(wf.vcQ or {}) > 0
+  if wf.state == "idle" and not vcBusy then return false end
+  if wf.state == "idle" then
+    wf.notify("The voice check is using the speech engine.\nChange it when the check finishes.", 3)
+  else
+    wf.notify("Senti is busy.\nChange the engine when this one finishes.", 3)
+  end
   return true
 end
 
@@ -4612,7 +4625,7 @@ hs.task.new(wf.AUTH, function(_, out)
   wf.log("startup mic probe: "..out)
   if out == "AUTHORIZED" then
     wf.micOK = true
-    wf.notify("Senti is ready. Hold right ⌥ to dictate.", 3, wf.TONE.ok)
+    wf.notify("Senti is ready. Hold right ⌥ or Fn to dictate.", 3, wf.TONE.ok)
   else
     wf.notify("One step left: Senti menu ▸ Troubleshooting ▸ Test Microphone", 5, wf.TONE.warn)
   end

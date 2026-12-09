@@ -102,8 +102,8 @@ shasum -a 256 -c SHA256SUMS
 
 - **Accessibility** (to see the hold keys and type): usually prompted on first use.
 - **Microphone**: menu-bar icon → *Troubleshooting → Test Microphone…* → Allow.
-- **Screen Recording** (only for Context, and for Prompt with screenshots): menu-bar icon → *Grant
-  screen recording*, then relaunch Hammerspoon.
+- **Screen Recording** (only for Context, and for Prompt with screenshots): menu-bar icon →
+  *Troubleshooting → Allow Screen Recording…*, then relaunch Hammerspoon.
 
 **Language.** English by default. Pick another language, or automatic detection, in the menu bar
 (**Dictation → Language**). Detection adds 0.3 to 0.8 seconds to each dictation. Any other Whisper language code works

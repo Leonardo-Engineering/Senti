@@ -317,6 +317,18 @@ print(json.dumps({"names": res, "accepted": accepted, "dropped": dropped}))
       rm -rf "$VC"
       vlog "recordings deleted"
     fi
+    # A take whose sox started just after the loop above (a window closed while a take was
+    # starting) records into a deleted file with the microphone open. Stop any sox still writing
+    # under the folder, gone or not (keyed on the path, like senti-dictate.sh's reap_orphans).
+    for p in $(ps -ww -U "$(id -u)" -o pid=,command= 2>/dev/null \
+               | PAT="$WF_SOX -d " DIR="$VC/" /usr/bin/awk '{
+                   pid = $1; cmd = $0; sub(/^[ \t]*[0-9]+[ \t]+/, "", cmd)
+                   i = index(cmd, ENVIRON["PAT"]); j = index(cmd, ENVIRON["DIR"])
+                   if (i > 0 && j > i && substr(cmd, length(cmd) - 11) == "/capture.wav") print pid }'); do
+      kill -INT "$p" 2>/dev/null; /bin/sleep 0.3; kill -0 "$p" 2>/dev/null && kill -INT "$p" 2>/dev/null
+      /bin/sleep 0.3; kill -KILL "$p" 2>/dev/null
+      vlog "stopped a take recorder left after clear"
+    done
     ;;
   *) echo "usage: senti-voicecheck.sh {sentences|start ID|stop ID|suggest|analyze|save|clear}" >&2; exit 1 ;;
 esac

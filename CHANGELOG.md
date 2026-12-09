@@ -51,6 +51,15 @@ All notable changes to Senti. Dates are in US Eastern time.
 - A recording started while the previous one was still in its 100 ms tail could be ended by the old stop.
 - A setting in `config.local.sh` that uses another setting (`WF_MODEL="$WF_MODEL_FAST"`) stopped every
   script with "unbound variable", and the speech server restarted forever.
+- The speech model, Language and Restart Speech Engine are refused while the voice check is hearing or
+  testing names, not only while a take records; a change then gave wrong results in the window.
+- The menu says **Senti: Ready** only when the microphone is allowed; otherwise it says **Microphone Not
+  Allowed** with **Allow the Microphone…**.
+- **Fast (English Only)** says "Not Used for <language>" when another language makes Senti use Accurate.
+- The voice check's clear also stops a take recorder whose folder is already gone, so a window closed while
+  a take was starting cannot leave the microphone recording.
+- A microphone permission answer that arrives during a voice check take no longer starts a dictation.
+- The README's Screen Recording step names the menu item as it is now.
 
 ## [1.4.1] 2026-12-04
 
