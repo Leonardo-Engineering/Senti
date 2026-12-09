@@ -109,8 +109,10 @@ Scripts and `senti.lua` are code — always overwritten.)
   project and current task (`senti — ⠐ Evaluate software… — claude`), so working context is
   free: no screenshots, no API call, nothing leaves the Mac. Files are mode 600 under a 700
   dir and expire after `WF_SESSION_TTL_H` (24h).
-- **AI output extraction:** AI modes wrap output in `<r></r>` sentinels and extract with
-  perl/sed to kill model preamble. Preserve these.
+- **AI output extraction:** the text paths (`senti-prompt.sh`, `senti-command.sh`) wrap output in
+  `<r></r>` sentinels and extract with perl to kill model preamble. Preserve these. The screenshot path
+  (`senti-vision.sh`: Prompt with a screenshot, and Context) asks for no sentinel and only trims trailing
+  whitespace.
 - **`.gitignore` guards secrets + local state:** `*-key`, `*.pref`, `eval/history.csv`.
   Verify `git status` is clean of these before any commit.
 

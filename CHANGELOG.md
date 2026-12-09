@@ -53,8 +53,9 @@ All notable changes to Senti. Dates are in US Eastern time.
   script with "unbound variable", and the speech server restarted forever.
 - The speech model, Language and Restart Speech Engine are refused while the voice check is hearing or
   testing names, not only while a take records; a change then gave wrong results in the window.
-- The menu says **Senti: Ready** only when the microphone is allowed; otherwise it says **Microphone Not
-  Allowed** with **Allow the Microphone…**.
+- The menu says **Senti: Ready** only when the microphone has been checked; otherwise it says
+  **Microphone Needs a Check** with **Test Microphone…** (permission not granted yet, or a recording that
+  came back silent).
 - **Fast (English Only)** says "Not Used for <language>" when another language makes Senti use Accurate.
 - The voice check's clear also stops a take recorder whose folder is already gone, so a window closed while
   a take was starting cannot leave the microphone recording.
@@ -66,6 +67,10 @@ All notable changes to Senti. Dates are in US Eastern time.
   clips under 1 second, where every phrase whisper invented on the owner's recordings came from. The cost:
   a long hold with nothing said whose only output is "Thank you." is typed (none of 2 such holds did that).
   The log notes each such case with its length and loudness, never the text.
+- The prices of 3 OpenRouter models served by many hosts (Kimi K3.1 Pro, DeepSeek V4.1 Flash, GLM 5.3
+  Flash) are now the median over their hosts, marked as an approximation; they were one host's price. The
+  weekly models watch compares such models with that median, so it stops flagging them against the cheapest
+  host.
 
 ## [1.4.1] 2026-12-04
 
