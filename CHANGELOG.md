@@ -13,6 +13,14 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ### Fixed
 
+- Notes bridge (off unless you turned it on), each found in a review on 15 December 2026:
+  - A `brain-map.txt` line whose key was one word of the project name could win over the line for the
+    exact project, so a heavy turn carried another project's note or Notion page. The exact key now wins.
+  - A folder named `People` inside a listed folder, or a map line pointing into one, was read. `People`
+    is now skipped at any depth, as it already was for retrieval.
+  - In Notion, text placed after a toggle heading named Senti, outside the toggle, was sent with it.
+  - Note text could rebuild the fence's own brackets inside the fence. The fence still held (its end
+    marker carries a random code), but the log then under-counted what was sent.
 - Opening the menu-bar menu started 4 helper processes; it now starts 1.
 - If a helper script could not be started, the turn waited 75 seconds before giving your words back. It now
   does so at once.

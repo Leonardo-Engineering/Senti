@@ -193,6 +193,7 @@ NOTE=""
 DIRS="${WF_BRAIN_DIRS:-}"
 in_allowlist() {   # vault-relative path inside an allowlisted dir, no escape hatches
   case "$1" in /*|*..*) return 1 ;; esac
+  case "/$1/" in */People/*|*/people/*) return 1 ;; esac    # never People/, at any depth
   local rel
   while IFS= read -r rel; do
     case "$1" in "$rel"/*) return 0 ;; esac
@@ -308,6 +309,7 @@ EOF
       NB="${norms[$i]}"; i=$((i+1))
       base="${d%/}"; base="${base##*/}"
       [ "${#NB}" -lt 3 ] && continue
+      [ "$NB" = "people" ] && continue      # never People/, even inside a listed folder
       match_kind "$NB" "${wnorms[$((i-1))]}"
       [ "$MK" = "$WANT" ] && M=1 || M=0
       if [ "$M" = "1" ]; then
@@ -606,8 +608,13 @@ try:
     lines = []
     for b in top:
         lines += lines_of(b)
-        for c in kids.get(str(b.get("id", "")).lower(), []):
-            lines += lines_of(c)
+        bk = kids.get(str(b.get("id", "")).lower())
+        if bk is not None:
+            for c in bk:
+                lines += lines_of(c)
+            # The section is what is INSIDE the toggle. A heading of the same level closes it, so
+            # the blocks that follow the toggle on the page are not read as part of it.
+            lines.append("#" * HEAD[b.get("type")] + " (after the toggle)")
     done(0, lines)
 except Late:
     done(14)
@@ -638,7 +645,8 @@ notion_digest() {
   ttl="$(notion_ttl)"
   cf="$BCACHE/notion-$pid.txt"
   if [ "$ttl" -gt 0 ] && [ -f "$cf" ] && [ -n "$(/usr/bin/find "$cf" -mmin "-$ttl" 2>/dev/null)" ]; then
-    NDIGEST="$(head -c "$MAX" < "$cf")"
+    # Cut by bytes without splitting a UTF-8 character (WF_BRAIN_MAX lowered while the cache is fresh).
+    NDIGEST="$(SENTI_BD_MAX="$MAX" /usr/bin/perl -0777 -e 'my $m = $ENV{SENTI_BD_MAX}; my $s = <STDIN> // ""; if (length($s) > $m) { $s = substr($s, 0, $m); for (1..3) { my $c = $s; last if utf8::decode($c); chop $s } } print $s' < "$cf")"
     blog "notion page ${pid:0:8} read from the cache, ${#NDIGEST} chars"
     [ -n "$NDIGEST" ] || NSTATE="$NLABEL has nothing to send."
     return 0
