@@ -25,7 +25,8 @@ or `openrouter.ai`. Your API key goes only to that host. Your Notion token goes 
 
 The screenshot is of the window you are working in (your main display when no window can be
 captured, or the window is very small), shrunk with `sips` so its long edge is 1536 pixels
-(`WF_SHOT_PX`, default in `config.sh`) and saved as JPEG. If `sips` fails, the original PNG is sent instead.
+(`WF_SHOT_PX`, default in `config.sh`) and saved as JPEG. If `sips` fails, no screenshot is sent: Prompt goes on with
+your words alone and Context stops and hands your words back.
 
 The self-test also calls your provider, and the eval scripts call OpenAI (`gpt-6-luna`) whatever
 provider you chose, but only when you run them. The

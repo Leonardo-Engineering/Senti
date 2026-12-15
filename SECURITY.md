@@ -108,8 +108,6 @@ Each line names the code that does it, so you can check it.
   which clipboard managers that follow that convention skip, and written for this Mac only (the macOS
   option that keeps an item off Universal Clipboard). If that write fails Senti falls back to the marks
   alone, and Universal Clipboard can then sync the text. Not yet confirmed with a second device.
-- **A full screenshot if scaling fails.** If `sips` cannot shrink the screenshot, the original PNG is
-  sent instead (`senti-vision.sh`).
 - **The optional Fast model download has no checksum.** The `curl` line in the README for
   `ggml-base.en.bin` does not verify the file.
 - **A Notion digest lives on disk for a while.** It is reused for `WF_NOTION_TTL_MIN` (10) minutes so

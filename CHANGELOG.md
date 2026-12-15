@@ -4,6 +4,11 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ## [Unreleased]
 
+### Fixed
+
+- A screenshot that could not be shrunk was sent at full size. Now it is not sent: Prompt goes on with your
+  words alone, and Context stops and hands your words back.
+
 ## [1.5.0] 2026-12-09
 
 ### Added

@@ -1529,6 +1529,13 @@ XR="$(bash -c 'eval "$(/usr/bin/grep "^extract_r()" "$1")"; printf "%s" "Example
 [ "$XR" = "REAL|keep </r> inside" ] && ok "answer extraction takes the real answer, not an echoed example, and is not cut at an inner tag" || bad "answer extraction returned: $XR"
 SENTI_IN="reply yes" bash "$CFG/senti-vision.sh" "" "$HOME/.cache/senti/no-such-shot.png" context "" >/dev/null 2>&1; VRC=$?
 [ "$VRC" != "0" ] && ok "Context without a screenshot fails (exit $VRC), so the words are handed back" || bad "Context without a screenshot exited 0 with nothing: the words were lost"
+# A screenshot sips cannot downscale must never be sent at full size: Prompt takes the text path, Context fails.
+BADSHOT="$HOME/.cache/senti/selftest-bad-shot.png"; printf 'not an image' > "$BADSHOT"
+BV="$(SENTI_AI_DRYRUN=1 SENTI_IN="write a prompt about this page" bash "$CFG/senti-vision.sh" "" "$BADSHOT" prompt 2>/dev/null)"
+case "$BV" in *"bytes>"*|"") bad "a screenshot that cannot be downscaled was sent as it is (or the words were lost)" ;; *) ok "a screenshot that cannot be downscaled is not sent: Prompt takes the text path" ;; esac
+SENTI_AI_DRYRUN=1 SENTI_IN="reply yes" bash "$CFG/senti-vision.sh" "" "$BADSHOT" context >/dev/null 2>&1; BRC=$?
+[ "$BRC" != "0" ] && ok "Context with a screenshot that cannot be downscaled fails (exit $BRC), nothing is sent" || bad "Context sent a screenshot that could not be downscaled"
+/bin/rm -f "$BADSHOT"
 /usr/bin/grep -q 'is_recording || rm -f "\$WF_AUDIO"' "$CFG/senti-dictate.sh" && ok "a slow cancel cannot delete the next recording's audio" || bad "cancel removes the audio file even while a new recording runs"
 echo "── config upgrade keeps user settings ──"
 CFGT="$SRC/senti-config.sh"; [ -f "$CFGT" ] || CFGT="$CFG/senti-config.sh"
