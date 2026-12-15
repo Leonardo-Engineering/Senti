@@ -24,5 +24,7 @@ eval/history.csv
 eval/runs
 
 
+AGENTS.md
+
 # Private operator notes (never commit — names the private KB repo + real vault paths)
 CLAUDE.local.md
