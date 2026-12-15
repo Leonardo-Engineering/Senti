@@ -4,6 +4,8 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ## [Unreleased]
 
+## [1.5.1] 2026-12-15
+
 ### Changed
 
 - The README's download lines for the 2 optional speech models now check each file against its publisher's
