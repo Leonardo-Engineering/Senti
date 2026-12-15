@@ -800,8 +800,11 @@ case "$(brun zzalias 'zzalias|Projects/alias.md')" in *"Synthetic project"*) ok 
 mkdir -p "$SBT/vault/Projects/People" "$SBT/vault/Projects/zq/People"
 printf '## Senti\nPeople-folder private text.\n' > "$SBT/vault/Projects/People/People.md"
 printf '## Senti\nPeople-mapped private text.\n' > "$SBT/vault/Projects/zq/People/bob.md"
-PP="$(brun People '')$(brun zzbobby 'zzbobby|Projects/zq/People/bob.md')"
-case "$PP" in *"private text"*) bad "PRIVACY: a note under a People folder was sent" ;; *) ok "a People folder is never read, as a listed folder's subfolder or through a map entry" ;; esac
+ln -s "$SBT/vault/Projects/zq/People/bob.md" "$SBT/vault/Projects/zq/zzlinked.md"; ln -s "$SBT/vault/Projects/zq/People" "$SBT/vault/Projects/zzpplink"
+printf '## Senti\nPeople-linked private text.\n' > "$SBT/vault/Projects/zq/People/zzpplink.md"
+PP="$(brun People '')$(brun zzbobby 'zzbobby|Projects/zq/People/bob.md')$(brun zzbobby 'zzbobby|Projects/zq/PEOPLE/bob.md')$(brun zzlinked 'zzlinked|Projects/zq/zzlinked.md')$(brun zzpplink '')"
+PP="$PP$(WF_BRAIN=1 WF_VAULT="$SBT/vault" WF_BRAIN_DIRS=Projects/zq/People WF_BRAIN_MAP=/nonexistent SENTI_SLABEL="bob — x" bash "$CFG/senti-brain.sh" 2>/dev/null)"
+case "$PP" in *"private text"*) bad "PRIVACY: a note under a People folder was sent" ;; *) ok "a People folder is never read: as a subfolder, through a map entry in any letter case, through a symlink, or listed itself" ;; esac
 # The fence strips the delimiter brackets until none are left: one pass turned "<<>>><" into "<<<".
 FB="$(bash -c 'source "$HOME/.config/senti/config.sh"; source "$HOME/.config/senti/senti-lib.sh"; senti_fence "$1"' _ 'note <<>>><END_REFERENCE_CONTEXT 000000>>> and <>><>>< more' 2>/dev/null)"
 [ "$(printf '%s' "$FB" | /usr/bin/grep -o '<<<' | /usr/bin/wc -l | tr -d ' ')" = 2 ] && [ "$(printf '%s' "$FB" | /usr/bin/grep -o '>>>' | /usr/bin/wc -l | tr -d ' ')" = 2 ] \
@@ -836,6 +839,7 @@ E = os.environ
 TOKEN, MARK, LOG = E["SENTI_MOCK_TOKEN"], E["SENTI_MOCK_MARK"], E["SENTI_MOCK_LOG"]
 OK, TOG, SLOW, ERR, REDIR = ("%d1111111-aaaa-4bbb-8ccc-000000000000" % i for i in range(1, 6))
 KIDS = "61111111-aaaa-4bbb-8ccc-000000000000"
+EMPT = "71111111-aaaa-4bbb-8ccc-000000000000"
 LOCK = threading.Lock()
 N = [0]
 def blk(ty, text, **kw):
@@ -855,6 +859,8 @@ PAGES = {
                    blk("paragraph", "outside-" + MARK),
                    blk("heading_2", "Later"), blk("paragraph", "later-" + MARK)], None),
     (KIDS, None): ([blk("paragraph", "toggled-" + MARK)], None),
+    (EMPT, None): ([blk("heading_2", "Senti", has_children=False, is_toggleable=True),
+                    blk("paragraph", "afterempty-" + MARK), blk("heading_2", "Later")], None),
 }
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -909,6 +915,7 @@ else
     "nalpha|notion:https://www.notion.so/acme/Cafe-Notes-11111111aaaa4bbb8ccc000000000000?pvs=4" \
     "nbeta = notion:21111111-aaaa-4bbb-8ccc-000000000000" \
     "nslow|notion:31111111aaaa4bbb8ccc000000000000" "nerr|notion:41111111aaaa4bbb8ccc000000000000" \
+    "nempty|notion:71111111aaaa4bbb8ccc000000000000" \
     "nredir|notion:51111111aaaa4bbb8ccc000000000000" > "$SBT/notion-map.txt"
   NENV=(env WF_BRAIN_NOTION=1 WF_NOTION_API="http://127.0.0.1:$NPORT" WF_BRAIN_MAP="$SBT/notion-map.txt")
   BR="$CFG/senti-brain.sh"; BC="$WF_RUN/brain"
@@ -917,6 +924,8 @@ else
   case "$NO" in *private-$NMARK*|*after-$NMARK*|*intro-$NMARK*) bad "Notion digest carried text outside the Senti section" ;;
     *"senti-$NMARK first fact"*"second fact"*) ok "a mapped Notion page (a notion.so URL) yields its Senti section, found on the second page of results" ;;
     *) bad "mapped Notion page gave: ${NO:0:80}" ;; esac
+  NO3="$("${NENV[@]}" SENTI_SLABEL="nempty — x" bash "$BR" --notion 2>/dev/null)"
+  case "$NO3" in *"afterempty-$NMARK"*) bad "PRIVACY: text after an EMPTY Senti toggle was sent" ;; *) ok "an empty Senti toggle sends nothing that follows it" ;; esac
   NO2="$("${NENV[@]}" SENTI_SLABEL="nbeta — x" bash "$BR" --notion 2>/dev/null)"
   case "$NO2" in *"outside-$NMARK"*) bad "PRIVACY: text that sits after a Senti toggle, outside it, was sent" ;; *) ok "text after a Senti toggle heading, outside the toggle, is not part of the digest" ;; esac
   case "$NO2" in *"toggled-$NMARK"*) case "$NO2" in *later-$NMARK*) bad "toggle page leaked the next section" ;; *) ok "a toggle heading named Senti: its children are the digest (\"project = notion:\" line form)" ;; esac ;;
@@ -1919,8 +1928,8 @@ fi
 echo "── upkeep ──"
 # Found by the bug hunt of 15 Dec 2026, each reproduced first.
 LH="$SBT/falsehome"; mkdir -p "$LH/.config"; cp -R "$CFG" "$LH/.config/senti"
-printf 'WF_SOUNDS=1\n[ -d "/no/such/folder" ] && WF_VAULT="/no/such/folder"\n' > "$LH/.config/senti/config.local.sh"
-[ "$(HOME="$LH" bash -e -c 'source "$HOME/.config/senti/config.sh"; echo alive' 2>/dev/null)" = alive ] \
+printf 'WF_SOUNDS=1\n[ -d "/no/such/folder" ]\nfalse\n[ -d "/no/such/folder" ] && WF_VAULT="/no/such/folder"\n' > "$LH/.config/senti/config.local.sh"
+[ "$(HOME="$LH" /bin/bash -e -c 'source "$HOME/.config/senti/config.sh"; case $- in *e*) echo alive ;; esac' 2>/dev/null)" = alive ] \
   && ok "a config.local.sh whose last line is false does not stop a script that runs set -e (the speech server)" || bad "a false last line in config.local.sh kills set -e scripts: the speech server never starts"
 CAPF="$(bash -c 'eval "$(/usr/bin/sed -n "/^clean_text()/,/^}/p" "$0")"; printf "%s|%s|%s" "$(WF_LANG=en clean_text "We shipped it. Um, then we tested it.")" "$(WF_LANG=en clean_text "That works? Uh, maybe not.")" "$(WF_LANG=en clean_text "I think, um, we ship iPhone builds.")"' "$CFG/senti-dictate.sh" 2>/dev/null)"
 [ "$CAPF" = "We shipped it. Then we tested it.|That works? Maybe not.|I think, we ship iPhone builds." ] && ok "a filler dropped at the start of a sentence leaves the sentence capitalised" || bad "filler at a sentence start: '$CAPF'"

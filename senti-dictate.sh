@@ -150,6 +150,10 @@ build_bias() {
   proj="${proj%% — *}"
   proj="${proj//[![:alnum:]._ -]/}"
   proj="${proj:0:40}"
+  # 40 characters can be 120 bytes (CJK); the hint budget counts bytes, so trim whole characters
+  # until at most 40 bytes are left.
+  local pb
+  while :; do LC_ALL=C; pb=${#proj}; LC_ALL=en_US.UTF-8; [ "$pb" -le 40 ] && break; proj="${proj%?}"; done
   unset LC_ALL
   # A window title is attacker-controllable (a web page sets its own browser-tab
   # title), and proj is later used as a path component under ~/code. Slashes are already

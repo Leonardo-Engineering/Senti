@@ -191,9 +191,17 @@ trim() { local s="$1"; s="${s#"${s%%[![:space:]]*}"}"; printf '%s' "${s%"${s##*[
 NOTE=""
 # Newline-separated because the vault path contains spaces.
 DIRS="${WF_BRAIN_DIRS:-}"
+# is_people <path>: a folder named People (any letter case: the volume ignores case) is one of its
+# components. Asked of the path as typed AND of the resolved path (inside_roots), so a symlink
+# into People, a PEOPLE/ spelling or a listed folder that is People itself are all refused.
+is_people() {
+  local lp; lp="$(printf '%s' "/$1/" | /usr/bin/tr 'A-Z' 'a-z')"
+  case "$lp" in */people/*) return 0 ;; esac
+  return 1
+}
 in_allowlist() {   # vault-relative path inside an allowlisted dir, no escape hatches
   case "$1" in /*|*..*) return 1 ;; esac
-  case "/$1/" in */People/*|*/people/*) return 1 ;; esac    # never People/, at any depth
+  is_people "$1" && return 1                                 # never People/, at any depth
   local rel
   while IFS= read -r rel; do
     case "$1" in "$rel"/*) return 0 ;; esac
@@ -221,8 +229,11 @@ realnote() {   # realnote <file> -> its real path, if it resolves to a regular f
 }
 ROOTS=""
 inside_roots() {   # inside_roots <real path> -> 0 when it sits under a resolved listed folder
-  local r
+  local r vr
   [ -n "$1" ] || return 1
+  # The part below the vault decides: a vault that itself lives under some "People" folder is fine.
+  vr="$(realdir "$VAULT")"; [ -n "$vr" ] || vr="$VAULT"
+  case "$1" in "$vr"/*) is_people "${1#"$vr"/}" && return 1 ;; *) is_people "$1" && return 1 ;; esac
   while IFS= read -r r; do
     [ -n "$r" ] || continue
     case "$1" in "$r"/*) return 0 ;; esac
@@ -388,7 +399,7 @@ for i in range(0, len(data) - 1, 2):
     if r is None or rp != p or not d.strip():
         continue
     rel = rp[len(r) + 1:].split("/")
-    if "People" in rel or any(x.startswith(".") for x in rel):
+    if any(x.lower() == "people" for x in rel) or any(x.startswith(".") for x in rel):
         continue
     recs.append((rp, d))
 if not recs or root_of(proj) is None:
@@ -608,13 +619,16 @@ try:
     lines = []
     for b in top:
         lines += lines_of(b)
-        bk = kids.get(str(b.get("id", "")).lower())
-        if bk is not None:
-            for c in bk:
+        bty = b.get("type")
+        gated_toggle = bty in HEAD and (b.get(bty) or {}).get("is_toggleable") and GATED.match(rich(b).strip())
+        if gated_toggle:
+            # Its children when they were read; the closing line ALWAYS (an empty toggle, or a third
+            # gated toggle whose children are not fetched, must not take in what follows it).
+            for c in (kids.get(str(b.get("id", "")).lower()) or []):
                 lines += lines_of(c)
             # The section is what is INSIDE the toggle. A heading of the same level closes it, so
             # the blocks that follow the toggle on the page are not read as part of it.
-            lines.append("#" * HEAD[b.get("type")] + " (after the toggle)")
+            lines.append("#" * HEAD[bty] + " (after the toggle)")
     done(0, lines)
 except Late:
     done(14)

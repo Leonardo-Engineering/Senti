@@ -38,8 +38,15 @@ wf_read_local() {
   [ -f "$HOME/.config/senti/config.local.sh" ] || return 0
   # "|| true": the file's last line may be false (a guarded line such as [ -d X ] && WF_VAULT=X),
   # and a caller running set -e (senti-serve.sh) then exited before starting the speech server.
-  case $- in *u*) set +u; . "$HOME/.config/senti/config.local.sh" || true; set -u ;;
-             *)   . "$HOME/.config/senti/config.local.sh" || true ;; esac
+  # -e is switched off for the read as well: in bash 3.2 "|| true" does not stop exit-on-error
+  # inside a sourced file, so a bare failing line ([ -d /nope ]) still ended the caller.
+  local had_u=0 had_e=0
+  case $- in *u*) had_u=1 ;; esac
+  case $- in *e*) had_e=1 ;; esac
+  set +u; set +e
+  . "$HOME/.config/senti/config.local.sh" || true
+  [ "$had_u" = 1 ] && set -u
+  [ "$had_e" = 1 ] && set -e
   return 0
 }
 wf_read_local

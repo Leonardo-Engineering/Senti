@@ -2095,24 +2095,29 @@ function wf.vcTaking() return wf.vc.take ~= nil end
 -- The speech engine is reloading (a model or language switch, Restart Speech Engine). A dictation
 -- now would find no server, fail and lose its audio, so the hold is refused until the reload ends.
 -- wf.engineBusy guards the other direction (no reload during a turn).
-wf.engineReload = false
-function wf.engineReloadDone()
-  wf.engineReload = false
-  if wf.engineReloadTimer then wf.engineReloadTimer:stop(); wf.engineReloadTimer = nil end
-end
-function wf.engineReloadStart(secs)
-  wf.engineReload = true
+-- Two separate reasons, counted apart: one finished switch must not end the refusal while another
+-- switch or a restart is still running (a restart followed by a language change that reloads
+-- nothing did exactly that with a single flag).
+wf.engineSwitches, wf.engineRestarting = 0, false
+function wf.engineReloading() return wf.engineSwitches > 0 or wf.engineRestarting end
+local function engineArm(secs)   -- a safety net: the refusal can never stay on for ever
   if wf.engineReloadTimer then wf.engineReloadTimer:stop() end
-  wf.engineReloadTimer = hs.timer.doAfter(secs or 45, function() wf.engineReloadTimer = nil; wf.engineReload = false end)   -- never stuck on
+  wf.engineReloadTimer = hs.timer.doAfter(secs, function() wf.engineReloadTimer = nil; wf.engineSwitches = 0; wf.engineRestarting = false end)
+end
+local function engineSettle()
+  if not wf.engineReloading() and wf.engineReloadTimer then wf.engineReloadTimer:stop(); wf.engineReloadTimer = nil end
 end
 function wf.engineSwitch(args, cb)
-  wf.engineReloadStart(45)
-  local t = hs.task.new(wf.BASH, function(rc, out, err) wf.engineReloadDone(); if cb then cb(rc, out, err) end end, args)
-  if not t then wf.engineReloadDone(); return nil end
+  wf.engineSwitches = wf.engineSwitches + 1; engineArm(45)
+  local function done() wf.engineSwitches = math.max(0, wf.engineSwitches - 1); engineSettle() end
+  local t = hs.task.new(wf.BASH, function(rc, out, err) done(); if cb then cb(rc, out, err) end end, args)
+  if not t then done(); return nil end
   t:start(); return t
 end
+function wf.engineRestartBegin() wf.engineRestarting = true; engineArm(45) end
+function wf.engineRestartEnd() wf.engineRestarting = false; engineSettle() end
 function wf.engineRefuse()
-  if not wf.engineReload then return false end
+  if not wf.engineReloading() then return false end
   wf.log("capture refused: the speech engine is reloading")
   wf.notify("The speech engine is restarting.\nTry again in a moment.", 3)
   return true
@@ -3023,14 +3028,14 @@ local function restartEngine()
   hs.execute("/bin/launchctl kickstart -k gui/$(id -u)/io.senti.server")
   wf.notify("Whisper engine restarting…")
   -- Hold dictation off until the new server answers (asked once a second, 30 s at most).
-  wf.engineReloadStart(30)
+  wf.engineRestartBegin()
   local function poll(left)
-    if not wf.engineReload then return end
+    if not wf.engineRestarting then return end
     local t = hs.task.new(wf.BASH, function(_, out)
-      if (out or ""):gsub("%s+", "") == "up" or left <= 0 then wf.engineReloadDone(); return end
+      if (out or ""):gsub("%s+", "") == "up" or left <= 0 then wf.engineRestartEnd(); return end
       wf.engineWaitTimer = hs.timer.doAfter(1, function() wf.engineWaitTimer = nil; poll(left - 1) end)   -- on wf.*: never collected
     end, { wf.DICTATE, "server" })
-    if t then t:start() else wf.engineReloadDone() end
+    if t then t:start() else wf.engineRestartEnd() end
   end
   wf.engineWaitTimer = hs.timer.doAfter(1.5, function() wf.engineWaitTimer = nil; poll(28) end)
 end

@@ -550,9 +550,10 @@ hostile input, not a remote attacker. Verified defenses — don't regress them:
   when Hammerspoon lacks Microphone permission — no prompt. Fix path is the Swift/AVFoundation
   helper `senti-mic-auth.swift` (`--probe` / `--request`), which triggers the real TCC prompt.
 - **No dictation while the speech engine reloads (15 Dec 2026).** `wf.engineSwitch` (model and language
-  switches) and Restart Speech Engine set `wf.engineReload`; `wf.engineRefuse` then refuses a hold with a
-  notice, because a turn that found no server lost its audio. The flag clears when the switch ends, when the
-  server answers, and on a timer (45 or 30 s) so it can never stay set. `wf.engineBusy` is the other direction.
+  switches) and Restart Speech Engine are counted apart (`wf.engineSwitches`, `wf.engineRestarting`: with one flag a
+  finished language change ended a restart's refusal); `wf.engineRefuse` then refuses a hold with a notice,
+  because a turn that found no server lost its audio. They clear when the switch ends, when the server answers,
+  and on a 45 s timer so the refusal can never stay on. `wf.engineBusy` is the other direction.
   Same day: the cancel callback sweeps the cache only when idle (a late one deleted the next recording's
   audio), and Command's Cmd+C waits for held modifiers, then checks focus again before it copies.
 - **`config.local.sh` is sourced with `|| true`:** a false last line (`[ -d X ] && WF_VAULT=X`) made
