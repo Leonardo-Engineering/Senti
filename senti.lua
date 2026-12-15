@@ -1594,6 +1594,13 @@ function wf.runCommand(command, turn)
     heldFor = heldFor + 0.02
     if modsHeld() and heldFor < 0.5 and turn == wf.turn then return end
     wf.cmdModWait:stop(); wf.cmdModWait = nil
+    if turn ~= wf.turn then return end
+    -- Up to half a second passed since the focus check at the top: check again right before the
+    -- copy, or a window switched to in the meantime would have its selection read and sent.
+    if wf.focusMoved() then
+      wf.pending = nil; wf.setState("idle"); wf.sweepCache()   -- the clipboard is untouched so far
+      wf.handBack(command, "focus moved before command"); return
+    end
     copyNow()
   end)
 end
