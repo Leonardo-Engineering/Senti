@@ -1035,7 +1035,9 @@ function wf.cancelTurn(quiet)
     wf.turn = (wf.turn or 0) + 1            -- nothing from this capture may paste later
     wf.pending = nil
     -- "cancel" stops sox and transcribes nothing; argv carries only the verb.
-    hs.task.new(wf.BASH, function() wf.sweepCache() end, { wf.DICTATE, "cancel" }):start()
+    -- The sweep waits for `cancel` (up to 1.6 s after a quick tap). A dictation started and released
+    -- in that time is already working, and this late sweep deleted its audio: sweep only when idle.
+    hs.task.new(wf.BASH, function() if wf.state == "idle" then wf.sweepCache() end end, { wf.DICTATE, "cancel" }):start()
     wf.log(quiet and "shortcut: recording cancelled (a key was pressed with the hold key down)" or "esc: recording cancelled")
     wf.setState("idle")
     if not quiet then wf.hud.flash("Cancelled", 1) end
@@ -1551,6 +1553,11 @@ function wf.runCommand(command, turn)
     wf.log("command: selection read through Accessibility")
     haveSelection(axSel); return
   end
+  -- Cmd+C waits for held modifiers, as Cmd+V does (wf.deliver): hands-free Command ends with ⌃⌥C,
+  -- and with ⌃⌥ still down the copy went out as ⌃⌥⌘C, copied nothing, and the result was then
+  -- pasted over a selection Senti never saw. Half a second at most, then it copies anyway.
+  local function copyNow()
+  if turn ~= wf.turn then return end
   hs.pasteboard.clearContents()
   local before = hs.pasteboard.changeCount()
   hs.eventtap.keyStroke({"cmd"}, "c", 0)      -- copy the current selection
@@ -1579,6 +1586,16 @@ function wf.runCommand(command, turn)
     haveSelection(hs.pasteboard.getContents() or "", true)
   end)
   wf.cmdPoll = poll
+  end
+  if not modsHeld() then copyNow(); return end
+  local heldFor = 0
+  if wf.cmdModWait then wf.cmdModWait:stop() end
+  wf.cmdModWait = hs.timer.doEvery(0.02, function()
+    heldFor = heldFor + 0.02
+    if modsHeld() and heldFor < 0.5 and turn == wf.turn then return end
+    wf.cmdModWait:stop(); wf.cmdModWait = nil
+    copyNow()
+  end)
 end
 -- What happens once the selection is known (from Accessibility or from the copy).
 function wf.commandWith(command, turn, prevClip, sel, copied)
@@ -2068,6 +2085,31 @@ local VC_STATUS = { heard = true, fix = true, hint = true, ["not-helped"] = true
 function wf.vcTaking() return wf.vc.take ~= nil end
 -- A hotkey dictation while a take is recording would share the microphone and the whisper server
 -- with it: refuse it and say why.
+-- The speech engine is reloading (a model or language switch, Restart Speech Engine). A dictation
+-- now would find no server, fail and lose its audio, so the hold is refused until the reload ends.
+-- wf.engineBusy guards the other direction (no reload during a turn).
+wf.engineReload = false
+function wf.engineReloadDone()
+  wf.engineReload = false
+  if wf.engineReloadTimer then wf.engineReloadTimer:stop(); wf.engineReloadTimer = nil end
+end
+function wf.engineReloadStart(secs)
+  wf.engineReload = true
+  if wf.engineReloadTimer then wf.engineReloadTimer:stop() end
+  wf.engineReloadTimer = hs.timer.doAfter(secs or 45, function() wf.engineReloadTimer = nil; wf.engineReload = false end)   -- never stuck on
+end
+function wf.engineSwitch(args, cb)
+  wf.engineReloadStart(45)
+  local t = hs.task.new(wf.BASH, function(rc, out, err) wf.engineReloadDone(); if cb then cb(rc, out, err) end end, args)
+  if not t then wf.engineReloadDone(); return nil end
+  t:start(); return t
+end
+function wf.engineRefuse()
+  if not wf.engineReload then return false end
+  wf.log("capture refused: the speech engine is reloading")
+  wf.notify("The speech engine is restarting.\nTry again in a moment.", 3)
+  return true
+end
 function wf.vcRefuse()
   if not wf.vc.take then return false end
   wf.log("voicecheck: hotkey refused while take " .. tostring(wf.vc.take) .. " is recording")
@@ -2813,6 +2855,7 @@ end
 function wf.beginCapture(m)
   if wf.state ~= "idle" then wf.log("beginCapture ignored: state="..wf.state); return end
   if wf.vcRefuse() then return end
+  if wf.engineRefuse() then return end
   wf.earlyStart()
   wf.mode = m
   -- Which app is the user in? That tells prompt mode which model this prompt is
@@ -2908,6 +2951,7 @@ end
 function wf.snapAndCapture(mode)
   if wf.state ~= "idle" then return end
   if wf.vcRefuse() then return end   -- before the screenshot and the early recorder
+  if wf.engineRefuse() then return end
   wf.earlyStart()
   os.remove(wf.SHOT)   -- clear any stale shot so a failed capture can't reuse an old screen
   -- Context always needs the screen. Prompt, and Command (which becomes a prompt when nothing
@@ -2933,7 +2977,7 @@ function wf.langName(code)
 end
 function wf.setLang(code)
   if wf.engineBusy() then return end           -- a language change can reload the server (Fast is English only)
-  hs.task.new(wf.BASH, function(rc, out)
+  wf.engineSwitch({ wf.MODELSH, "lang", code }, function(rc, out)
     local now = (out or ""):gsub("%s+", "")
     if rc ~= 0 or now == "" then wf.notify("Could not change the language.", 4, wf.TONE.warn); return end
     wf.log("language: " .. now)
@@ -2944,7 +2988,7 @@ function wf.setLang(code)
     else
       wf.notify("Dictation language: " .. wf.langName(code), 3, wf.TONE.ok)
     end
-  end, { wf.MODELSH, "lang", code }):start()
+  end)
 end
 function wf.langMenu(cur)
   local m, listed = {}, false
@@ -2971,6 +3015,17 @@ local function restartEngine()
   if wf.engineBusy() then return end
   hs.execute("/bin/launchctl kickstart -k gui/$(id -u)/io.senti.server")
   wf.notify("Whisper engine restarting…")
+  -- Hold dictation off until the new server answers (asked once a second, 30 s at most).
+  wf.engineReloadStart(30)
+  local function poll(left)
+    if not wf.engineReload then return end
+    local t = hs.task.new(wf.BASH, function(_, out)
+      if (out or ""):gsub("%s+", "") == "up" or left <= 0 then wf.engineReloadDone(); return end
+      wf.engineWaitTimer = hs.timer.doAfter(1, function() wf.engineWaitTimer = nil; poll(left - 1) end)   -- on wf.*: never collected
+    end, { wf.DICTATE, "server" })
+    if t then t:start() else wf.engineReloadDone() end
+  end
+  wf.engineWaitTimer = hs.timer.doAfter(1.5, function() wf.engineWaitTimer = nil; poll(28) end)
 end
 local function rearmHotkeys() wf.armTap(); wf.notify("Hotkeys re-armed", 2, wf.TONE.ok) end
 
@@ -3037,7 +3092,7 @@ local function dictationMenu(curModel, curLang, hasParakeet)
     { title = "Accurate", checked = (curModel == "accurate"), tooltip = "Whisper large-v3-turbo. The default.", fn = function()
         if wf.engineBusy() then return end
         wf.notify("Switching to Accurate model…")
-        hs.task.new(wf.BASH, function() wf.notify("Accurate mode on", 2) end, {wf.MODELSH, "accurate"}):start()
+        wf.engineSwitch({wf.MODELSH, "accurate"}, function() wf.notify("Accurate mode on", 2) end)
       end },
     { title = en and "Fast (English Only)" or ("Fast (English Only, Not Used for " .. wf.langName(curLang) .. ")"),
       checked = (curModel == "fast"),
@@ -3045,14 +3100,14 @@ local function dictationMenu(curModel, curLang, hasParakeet)
       fn = function()
         if wf.engineBusy() then return end
         wf.notify("Switching to Fast model…")
-        hs.task.new(wf.BASH, function() wf.notify("Fast mode on", 2) end, {wf.MODELSH, "fast"}):start()
+        wf.engineSwitch({wf.MODELSH, "fast"}, function() wf.notify("Fast mode on", 2) end)
       end },
     (function()
       if not hasParakeet then return { title = "Parakeet (Not Installed)", disabled = true, tooltip = "An optional download: see the README." } end
       return { title = "Parakeet", checked = (curModel == "parakeet"), tooltip = "About 0.4 s, 25 languages, no vocabulary hint. Whisper stays loaded as the fallback.", fn = function()
         if wf.engineBusy() then return end
         wf.notify("Switching to Parakeet…")
-        hs.task.new(wf.BASH, function(rc) wf.notify(rc == 0 and "Parakeet on. Whisper stays loaded as the fallback." or "Parakeet is not available.", 4) end, {wf.MODELSH, "parakeet"}):start()
+        wf.engineSwitch({wf.MODELSH, "parakeet"}, function(rc) wf.notify(rc == 0 and "Parakeet on. Whisper stays loaded as the fallback." or "Parakeet is not available.", 4) end)
       end }
     end)(),
     { title = "-" },
@@ -4643,7 +4698,8 @@ hs.task.new(wf.AUTH, function(_, out)
   wf.log("startup mic probe: "..out)
   if out == "AUTHORIZED" then
     wf.micOK = true
-    wf.notify("Senti is ready. Hold right ⌥ or Fn to dictate.", 3, wf.TONE.ok)
+    -- With fn_command=1 Fn is Command, which can send speech and a screenshot: never call that dictation.
+    wf.notify((wf.prefs and wf.prefs.fn_command) and "Senti is ready. Hold right ⌥ to dictate." or "Senti is ready. Hold right ⌥ or Fn to dictate.", 3, wf.TONE.ok)
   else
     wf.notify("One step left: Senti menu ▸ Troubleshooting ▸ Test Microphone", 5, wf.TONE.warn)
   end

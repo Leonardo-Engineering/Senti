@@ -21,6 +21,13 @@ All notable changes to Senti. Dates are in US Eastern time.
   - In Notion, text placed after a toggle heading named Senti, outside the toggle, was sent with it.
   - Note text could rebuild the fence's own brackets inside the fence. The fence still held (its end
     marker carries a random code), but the log then under-counted what was sent.
+- A dictation started while the speech engine was reloading (a model or language switch, Restart Speech
+  Engine) failed and its audio was deleted. The hold is now refused with a notice until the engine answers.
+- Cancelling a recording and dictating again within about a second could delete the new recording
+  before it was transcribed.
+- Hands-free Command (⌃⌥C) copied the selection while ⌃⌥ could still be down. It now waits for the keys
+  to come up, as pasting does.
+- With `fn_command=1`, the start-up notice still said Fn dictates.
 - A `config.local.sh` whose last line was false (a guarded line such as `[ -d X ] && WF_VAULT=X` on a Mac
   without that folder) stopped the speech server from starting, so dictation died with no message.
 - A filler removed at the start of a sentence left the sentence in lower case ("We shipped it. Um, then
