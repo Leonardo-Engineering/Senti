@@ -502,6 +502,12 @@ hostile input, not a remote attacker. Verified defenses — don't regress them:
   section → cap). Every path that can send note text goes through it; there is no background
   upload any more. Never send a raw note. The bridge is off unless `WF_BRAIN=1`, and it reads
   only the folders listed in `WF_BRAIN_DIRS` (no default list), never `People/`.
+  Rules added 15 Dec 2026 after a reproduced bug hunt (each has a self-test check): `People` is refused
+  as a path component of a map entry and as a subfolder of a listed folder, not only by retrieval; a
+  `brain-map.txt` key that IS the project wins over an earlier key that is one of its words (2 passes,
+  Obsidian and Notion); a Notion toggle heading named Senti ends at the toggle (a heading line is
+  appended after its children); `senti_fence` strips `<<<` and `>>>` until none are left (one pass
+  turned `<<>>><` into `<<<`, and the `sent:` counters then stopped early and under-counted).
   `brain-map.txt` entries obey it too (no `..`, no absolute paths, no escaping symlinks).
 - **Keys:** Keychain first (`security` calls run under a perl `alarm`, so a locked keychain
   costs seconds and exit 19, never a hung dictation), mode-600 file as the fallback. Lua never
@@ -543,6 +549,14 @@ hostile input, not a remote attacker. Verified defenses — don't regress them:
 - **Mic TCC:** sox uses CoreAudio-HAL, which macOS *silently mutes* (peak `0.000000`)
   when Hammerspoon lacks Microphone permission — no prompt. Fix path is the Swift/AVFoundation
   helper `senti-mic-auth.swift` (`--probe` / `--request`), which triggers the real TCC prompt.
+- **No dictation while the speech engine reloads (15 Dec 2026).** `wf.engineSwitch` (model and language
+  switches) and Restart Speech Engine set `wf.engineReload`; `wf.engineRefuse` then refuses a hold with a
+  notice, because a turn that found no server lost its audio. The flag clears when the switch ends, when the
+  server answers, and on a timer (45 or 30 s) so it can never stay set. `wf.engineBusy` is the other direction.
+  Same day: the cancel callback sweeps the cache only when idle (a late one deleted the next recording's
+  audio), and Command's Cmd+C waits for held modifiers, then checks focus again before it copies.
+- **`config.local.sh` is sourced with `|| true`:** a false last line (`[ -d X ] && WF_VAULT=X`) made
+  `senti-serve.sh` (set -e) exit before starting the server, and launchd restarted it for ever.
 - **`hs.eventtap` must live on a global** (`wf.flagWatcher`) or Lua GC collects it and
   hold-to-talk silently dies. A 5s watchdog re-arms it. Don't make it file-local.
 - **macOS ships bash 3.2:** referencing an empty array under `set -u` throws. Use

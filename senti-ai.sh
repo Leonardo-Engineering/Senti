@@ -30,7 +30,7 @@
 #
 # Logging: one `ai:` line per call with COUNTS only (provider, model, effort, ms, tokens).
 # Error lines carry a fixed string for 401/403 and are scrubbed of anything key-shaped,
-# because senti.log is never rotated.
+# because senti.log is kept for a long time (the session sweep caps it at 5 MB plus one previous file).
 set -uo pipefail
 source "$HOME/.config/senti/config.sh"
 source "$HOME/.config/senti/senti-key.sh"

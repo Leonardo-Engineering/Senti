@@ -177,7 +177,7 @@ build_bias() {
   fi
   [ -z "${terms// /}" ] && return 0
   # Logged so a mistranscription can be debugged against what the hint actually was.
-  # The terms include window-title text, and this log is never rotated: count only.
+  # The terms include window-title text, and this log is kept for a long time: count only.
   if [ "${WF_DEBUG:-0}" = "1" ]; then log "bias: $terms"
   else
     n=1; t="$terms"
@@ -580,7 +580,7 @@ stop() {
   fi
   cue "$WF_SOUND_STOP"
   local text; text="$(transcribe)"
-  # Don't archive the transcript. senti.log is never rotated, so logging the text made
+  # Don't archive the transcript. senti.log is kept for a long time, so logging the text made
   # it a permanent plaintext record of everything ever said — outliving the 24h session
   # expiry the rest of the app enforces. Log length only; full text behind WF_DEBUG=1.
   if [ "${WF_DEBUG:-0}" = "1" ]; then
