@@ -589,6 +589,9 @@ case "$GB" in *Anthropic*) ok "browser hint resolves by tab title (Claude tab �
 GT="$(SENTI_SLABEL="senti — ⠐ Fix the sweep — claude — 213×59" bash "$CFG/senti-target.sh" "Terminal" 2>/dev/null)"
 case "$GT" in *Anthropic*) ok "terminal hint resolves by window title (claude → Anthropic)" ;;
               *) bad "terminal window title not resolved — prompt mode gets generic guidance" ;; esac
+printf 'nosuchfamily\n' > "$SBT/target.pref"
+GP="$(SENTI_SLABEL="" WF_TARGET_PREF="$SBT/target.pref" bash "$CFG/senti-target.sh" "Claude" 2>/dev/null)"
+[ -n "$GP" ] && [ "$GP" = "$G1" ] && ok "a target.pref that names no known family falls back to the app" || bad "a target.pref with an unknown family turned the notes off"
 GO="$(SENTI_SLABEL="" bash "$CFG/senti-target.sh" "gpt-6-luna" 2>/dev/null)"
 case "$GO" in *"GPT-6"*) ok "gpt-6 resolves to the OpenAI guidance" ;; *) bad "gpt-6 did not resolve to OpenAI" ;; esac
 # INVARIANT: a KB `match:` regex must only ever match a MODEL/PRODUCT name, never a
