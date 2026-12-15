@@ -529,7 +529,7 @@ hostile input, not a remote attacker. Verified defenses — don't regress them:
   local account or a page reaching 127.0.0.1:8090 can make it load a bad model and exit;
   launchd restarts it. Denial of service only — it cannot read audio.
 - **No speech in the log:** `senti.log` is `600` and logs char counts, not transcripts
-  (`WF_DEBUG=1` for full text). It's never rotated, so never put content there by default —
+  (`WF_DEBUG=1` for full text). Past 5 MB (`WF_LOG_MAX_KB`) the session sweep moves it to `senti.log.1`, replacing the previous one, so up to 10 MB stays on disk: never put content there by default —
   window titles included (bias and brain lines log counts and note names, not the title).
 - **Cache artefacts** (audio, screenshots, selection) are swept by *pattern* at end-of-turn,
   startup, and a 60s backstop. Same-uid can read them regardless of mode, so the defense is the

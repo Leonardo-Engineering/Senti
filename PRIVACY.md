@@ -149,7 +149,7 @@ Some of this is sent, as the tables above say. The rest never leaves the Mac.
 | `~/.config/senti/eval/history.csv` | Scores and counts from eval runs you start yourself (`senti-eval.sh`). No prompt text | Until you delete it |
 | `~/.config/senti/config.sh.v<N>.bak` | Your previous `config.sh`, kept by an update | Until you delete it |
 | `~/.cache/senti/last-request.json` | Names and counts from the last AI request. Mode 600. No speech, prompt or answer text | Replaced by the next AI request |
-| `~/Library/Logs/senti.log` | Events, character counts, note file names. Mode 600. Transcripts only if you set `WF_DEBUG=1` | Never rotated |
+| `~/Library/Logs/senti.log` | Events, character counts, note file names. Mode 600. Transcripts only if you set `WF_DEBUG=1` | Kept until it passes 5 MB (`WF_LOG_MAX_KB`); then it becomes `senti.log.1`, which replaces the previous one |
 | `~/Library/Logs/senti-server.log` | The speech server's start-up lines and one line per request with the audio file name. A check of a real log on 13 November 2026 found no transcript text | Never rotated |
 
 The folders `~/.config/senti` and `~/.cache/senti` are mode 700, so other macOS users on the same

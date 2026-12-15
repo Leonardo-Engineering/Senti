@@ -4,6 +4,11 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ## [Unreleased]
 
+### Changed
+
+- `senti.log` no longer grows for ever: past 5 MB it becomes `senti.log.1` (one previous file is kept).
+  `WF_LOG_MAX_KB` in `config.local.sh` changes the size; 0 turns it off.
+
 ### Fixed
 
 - With the macOS Keychain locked, an AI turn waited up to 20 seconds and then asked for a key. It now waits

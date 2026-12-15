@@ -128,6 +128,7 @@ WF_RUN="${WF_RUN:-$HOME/.cache/senti}"
 WF_AUDIO="$WF_RUN/capture.wav"
 WF_PIDFILE="$WF_RUN/sox.pid"
 WF_LOG="$HOME/Library/Logs/senti.log"
+# WF_LOG_MAX_KB=5120                         # past this size the log becomes senti.log.1; 0 = never
 
 # --- AI modes (prompt / command / context) ---
 # Three providers behind one adapter (senti-ai.sh): OpenAI, Anthropic and OpenRouter. The

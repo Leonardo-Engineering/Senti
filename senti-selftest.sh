@@ -1898,6 +1898,26 @@ if [ "$CI" = 1 ] && [ -f "$SRC/uninstall.sh" ]; then
     *) bad "uninstall preview: no line about the Hammerspoon config" ;; esac
 fi
 
+echo "── upkeep ──"
+# The log is capped by the session sweep. Sandbox HOME only: this must never rotate a real log.
+case "$HOME" in "$SBT"/*)
+  /bin/cp "$WF_LOG" "$SBT/log.keep" 2>/dev/null; /bin/rm -f "$WF_LOG.1"
+  /usr/bin/head -c 4096 /dev/zero | /usr/bin/tr '\0' 'x' >> "$WF_LOG"
+  WF_LOG_MAX_KB=1 bash "$CFG/senti-session.sh" sweep >/dev/null 2>&1
+  [ -f "$WF_LOG.1" ] && [ "$(/usr/bin/stat -f '%Lp' "$WF_LOG.1")" = 600 ] && [ "$(/usr/bin/stat -f '%Lp' "$WF_LOG")" = 600 ] \
+    && [ "$(/usr/bin/stat -f '%z' "$WF_LOG")" -lt 1024 ] \
+    && ok "a log past its size cap becomes senti.log.1 and a new mode 600 log starts" || bad "the log is not capped by the session sweep"
+  bash "$CFG/senti-session.sh" sweep >/dev/null 2>&1
+  [ "$(/usr/bin/grep -c 'log: started a new file' "$WF_LOG")" = 1 ] && ok "a log under the cap is left alone" || bad "the sweep rotated a small log"
+  /bin/rm -f "$WF_LOG.1"; [ -f "$SBT/log.keep" ] && /bin/cp "$SBT/log.keep" "$WF_LOG" ;;
+esac
+# A released version must not still be called unreleased in the user docs (1.5.0 shipped with two).
+VER="$(/usr/bin/sed -n 's/.*<key>CFBundleShortVersionString<\/key><string>\([^<]*\)<.*/\1/p' "$SRC/app/Info.plist" 2>/dev/null)"
+if [ -n "$VER" ] && [ -f "$SRC/CHANGELOG.md" ] && /usr/bin/grep -qF "## [$VER]" "$SRC/CHANGELOG.md"; then
+  UNR="$(/usr/bin/grep -n -i -E '\(unreleased\)|not in a release yet' "$SRC/README.md" "$SRC/PRIVACY.md" 2>/dev/null | /usr/bin/head -3)"
+  [ -z "$UNR" ] && ok "README and PRIVACY call nothing unreleased in release $VER" || bad "release $VER is in the CHANGELOG but the docs still say unreleased: $UNR"
+fi
+
 echo
 if [ "$FAIL" -eq 0 ]; then printf '%sAll %d checks passed.%s\n' "$G" "$PASS" "$N"; exit 0
 else printf '%s%d passed, %d FAIL%s\n' "$R" "$PASS" "$FAIL" "$N"; exit 1; fi
