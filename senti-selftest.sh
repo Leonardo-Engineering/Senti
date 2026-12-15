@@ -796,6 +796,12 @@ NIGN="$(/usr/bin/grep -c 'ignored (outside the allowlist)' "$WF_LOG" 2>/dev/null
              || bad "PRIVACY: brain followed a symlink out of the listed folders:${BS:- (or no ignored line)}"
 case "$(brun zzalias 'zzalias|Projects/alias.md')" in *"Synthetic project"*) ok "a symlink that resolves inside the listed folders still works" ;;
   *) bad "brain refused a symlink that resolves inside the listed folders" ;; esac
+# A map key that IS the project must beat an earlier key that is only one of its words: "zqacme web"
+# used to get the note mapped for "zqacme" whenever that line came first.
+mkdir -p "$SBT/vault/Projects/zq"; printf '## Senti\nShort-key note.\n' > "$SBT/vault/Projects/zq/a.md"; printf '## Senti\nExact-key note.\n' > "$SBT/vault/Projects/zq/b.md"
+case "$(brun 'zqacme web' 'zqacme|Projects/zq/a.md
+zqacme web|Projects/zq/b.md')" in *"Exact-key note"*) ok "an exact map key wins over an earlier key that is one word of the project" ;;
+  *) bad "PRIVACY: a map key that is only part of the project name won over the exact key (another project's note was sent)" ;; esac
 # The folder and note names can equal the window title's project, so the brain script keeps
 # them off argv too (a canary-named folder, traced with bash -x).
 BCAN="brn$(printf '%s' canary)$$"; mkdir -p "$SBT/vault/Projects/$BCAN"

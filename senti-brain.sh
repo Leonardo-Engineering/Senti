@@ -258,20 +258,26 @@ EOF
   # Map entries obey the same allowlist as the scan below; they were a way around it
   # (People/ notes, or ../ out of the vault entirely). Notion entries are not vault paths
   # and are skipped here, before the allowlist check (which would log them).
+  # Two passes, like the folder scan: a key that IS the project (MK=2) on any line beats a key that
+  # is only some of its words. In one pass "acme web" got the note mapped for "acme" whenever that
+  # line came first (found 15 Dec 2026).
+  local WANTK
   if [ -f "$MAP" ]; then
+   for WANTK in 2 1; do
     while IFS='|' read -r k v || [ -n "$k" ]; do
       case "$k" in ''|\#*) continue ;; esac
       [ -n "$v" ] || continue          # no "|": not a vault entry ("project = notion:..." lines)
       k="$(trim "$k")"; v="$(trim "$v")"
       case "$v" in notion:*) continue ;; esac
-      in_allowlist "$v" || { ignored "map entry for '$k'"; continue; }
-      if key_matches "$k"; then
+      in_allowlist "$v" || { [ "$WANTK" = 2 ] && ignored "map entry for '$k'"; continue; }
+      if key_matches "$k" && [ "$MK" = "$WANTK" ]; then
         { [ -f "$VAULT/$v" ] || [ -L "$VAULT/$v" ]; } || continue
         RP="$(realnote "$VAULT/$v")"
         inside_roots "$RP" || { ignored "map entry for '$k'"; continue; }
         NOTE="$RP"; PROJDIR="${RP%/*}"; return 0
       fi
     done < "$MAP"
+   done
   fi
 
   # 2. Allowlisted dirs, matched by normalized name (either contains the other). All the
@@ -441,8 +447,9 @@ retrieve_pick() {
 # Lines: "project|notion:<ref>" or "project = notion:<ref>". The ref and the key are only
 # ever compared here and handed on in the environment; neither is logged.
 notion_ref() {
-  local line k v
+  local line k v WANTK
   [ -f "$MAP" ] || return 0
+  for WANTK in 2 1; do               # an exact key on any line first, as in resolve_hub
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in ''|\#*) continue ;; esac
     case "$line" in
@@ -452,9 +459,10 @@ notion_ref() {
     esac
     v="$(trim "$v")"
     case "$v" in notion:*) ;; *) continue ;; esac
-    key_matches "$(trim "$k")" || continue
+    key_matches "$(trim "$k")" && [ "$MK" = "$WANTK" ] || continue
     printf '%s' "${v#notion:}"; return 0
   done < "$MAP"
+  done
 }
 # notion_page_id <ref> → the page id as 32 lowercase hex characters, or nothing. Accepts a
 # bare id (with or without dashes) or a notion.so / notion.site URL: the id is the last 32
