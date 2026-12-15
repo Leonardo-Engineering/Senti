@@ -21,6 +21,13 @@ All notable changes to Senti. Dates are in US Eastern time.
   - In Notion, text placed after a toggle heading named Senti, outside the toggle, was sent with it.
   - Note text could rebuild the fence's own brackets inside the fence. The fence still held (its end
     marker carries a random code), but the log then under-counted what was sent.
+- A `config.local.sh` whose last line was false (a guarded line such as `[ -d X ] && WF_VAULT=X` on a Mac
+  without that folder) stopped the speech server from starting, so dictation died with no message.
+- A filler removed at the start of a sentence left the sentence in lower case ("We shipped it. Um, then
+  we tested it." was typed as "We shipped it. then we tested it.").
+- The vocabulary hint lost accented letters in a project name ("Café Zürich" became "Caf Zrich"), and
+  repeated a name written as `heard | Name` with spaces around the bar.
+- `WF_TAIL_MS` with a leading zero (`08`) gave no tail at all.
 - Opening the menu-bar menu started 4 helper processes; it now starts 1.
 - If a helper script could not be started, the turn waited 75 seconds before giving your words back. It now
   does so at once.

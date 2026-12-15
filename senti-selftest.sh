@@ -1917,6 +1917,20 @@ if [ "$CI" = 1 ] && [ -f "$SRC/uninstall.sh" ]; then
 fi
 
 echo "── upkeep ──"
+# Found by the bug hunt of 15 Dec 2026, each reproduced first.
+LH="$SBT/falsehome"; mkdir -p "$LH/.config"; cp -R "$CFG" "$LH/.config/senti"
+printf 'WF_SOUNDS=1\n[ -d "/no/such/folder" ] && WF_VAULT="/no/such/folder"\n' > "$LH/.config/senti/config.local.sh"
+[ "$(HOME="$LH" bash -e -c 'source "$HOME/.config/senti/config.sh"; echo alive' 2>/dev/null)" = alive ] \
+  && ok "a config.local.sh whose last line is false does not stop a script that runs set -e (the speech server)" || bad "a false last line in config.local.sh kills set -e scripts: the speech server never starts"
+CAPF="$(bash -c 'eval "$(/usr/bin/sed -n "/^clean_text()/,/^}/p" "$0")"; printf "%s|%s|%s" "$(WF_LANG=en clean_text "We shipped it. Um, then we tested it.")" "$(WF_LANG=en clean_text "That works? Uh, maybe not.")" "$(WF_LANG=en clean_text "I think, um, we ship iPhone builds.")"' "$CFG/senti-dictate.sh" 2>/dev/null)"
+[ "$CAPF" = "We shipped it. Then we tested it.|That works? Maybe not.|I think, we ship iPhone builds." ] && ok "a filler dropped at the start of a sentence leaves the sentence capitalised" || bad "filler at a sentence start: '$CAPF'"
+printf 'cloud md | CLAUDE.md\ncloudmd|CLAUDE.md\nsuper base | Supabase\nverzel |\n' > "$SBT/hint-rules.txt"
+/usr/bin/sed -n '/^build_bias() {/,/^}$/p' "$CFG/senti-dictate.sh" > "$SBT/bb.sh"
+HD="$(SENTI_SLABEL="" WF_REPLACEMENTS="$SBT/hint-rules.txt" bash -c 'log() { :; }; . "$1"; build_bias' _ "$SBT/bb.sh")"
+[ "$HD" = "Vocabulary: CLAUDE.md, Supabase." ] && ok "names written with spaces around the bar reach the hint once, and an empty target not at all" || bad "hint from spaced rules: '$HD'"
+HA="$(env -u LANG -u LC_ALL -u LC_CTYPE SENTI_SLABEL="Café Zürich — x" WF_REPLACEMENTS=/nonexistent bash -c 'log() { :; }; . "$1"; build_bias' _ "$SBT/bb.sh")"
+[ "$HA" = "Vocabulary: Café Zürich." ] && ok "a project name keeps its accented letters in the hint with no locale set" || bad "accented project in the hint: '$HA'"
+/usr/bin/grep -q 'tail_ms=\$((10#\$tail_ms))' "$CFG/senti-dictate.sh" && ok "WF_TAIL_MS with a leading zero is read as decimal" || bad "WF_TAIL_MS=08 is read as octal"
 MS="$(bash "$CFG/senti-model.sh" menu 2>/dev/null)"
 case "$MS" in "up accurate "*" no"|"down accurate "*" no"|"up "*" "*" yes"|"down "*" "*" yes"|"up fast "*|"down fast "*) ok "senti-model.sh menu answers the menu's 4 questions in one line ($MS)" ;; *) bad "senti-model.sh menu printed: $MS" ;; esac
 if [ -f "$LUA_SRC" ]; then   # the checkout's senti.lua, or the installed init.lua

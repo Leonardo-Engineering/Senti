@@ -143,10 +143,14 @@ build_bias() {
   # Project name from the focused window title (senti.lua passes it through): its first
   # " — " field, letters, digits and ._- and space only, 40 characters at most. Done with
   # parameter expansion: the awk | tr | cut pipeline it replaces was 3 spawns per dictation.
+  # Under a UTF-8 locale for these 3 lines: Hammerspoon starts the scripts with none, and in the C
+  # locale [:alnum:] is ASCII only, so "Café Zürich" reached whisper as "Caf Zrich".
+  local LC_ALL=en_US.UTF-8
   proj="${SENTI_SLABEL:-}"
   proj="${proj%% — *}"
   proj="${proj//[![:alnum:]._ -]/}"
   proj="${proj:0:40}"
+  unset LC_ALL
   # A window title is attacker-controllable (a web page sets its own browser-tab
   # title), and proj is later used as a path component under ~/code. Slashes are already
   # stripped, but "." / ".." survive and would point at ~/code or its parent — reject them
@@ -166,7 +170,8 @@ build_bias() {
     # (cloud md / cloud dot md → CLAUDE.md), and repeating a term in the hint just burns
     # the budget that keeps whisper from echoing the hint instead of transcribing.
     # One awk: the first 12 distinct targets, joined with ", ".
-    dict="$(/usr/bin/awk -F '|' '!/^[[:space:]]*#/ && NF>1 && !seen[$2]++ && n < 12 { out = out (n ? "," : "") $2; n++ }
+    # The target is trimmed ("a | b" is the form the file's own header shows) and an empty one skipped.
+    dict="$(/usr/bin/awk -F '|' '!/^[[:space:]]*#/ && NF>1 { t = $2; gsub(/^[ \t]+|[ \t]+$/, "", t); if (t != "" && !seen[t]++ && n < 12) { out = out (n ? "," : "") t; n++ } }
                                 END { gsub(/,/, ", ", out); printf "%s", out }' "$WF_REPLACEMENTS")"
     [ -n "${dict// /}" ] && terms="${terms:+$terms, }$dict"
   fi
@@ -437,10 +442,14 @@ clean_text() {
       my $en = $ENV{FILLERS} eq "1";
       my @w = split / /, $t; my $n = scalar @w; my $out = "";
       my $isf = sub { my $b = lc shift; $b =~ s/[.,!?;:]+$//; $en ? $b =~ /^(um+|uh+|uhm+|erm+|hmm+)$/ : $b =~ /^(uh+|uhm+|erm+|hmm+)$/ };
+      my $cap = 0;
       for my $i (0 .. $#w) {
         my $tok = $w[$i]; my $base = lc $tok; my $p = "";
         $p = $1 if $base =~ /([.,!?;:]+)$/; $base =~ s/[.,!?;:]+$//;
         if ($isf->($tok)) {
+          # A capitalised filler that opened a sentence hands its capital to the next kept word:
+          # "We shipped it. Um, then we tested it." was typed as "We shipped it. then we tested it."
+          $cap = 1 if $tok =~ /^[A-Z]/ && ($out eq "" || $out =~ /[.!?]$/);
           # An ellipsis on a filler ("um...") is a pause and goes with it. A single closing mark
           # goes back to the previous word only when the filler ends the text or the next kept
           # word starts a sentence (upper case): "I think, um... we ship" keeps its comma.
@@ -455,6 +464,7 @@ clean_text() {
           next;
         }
         next if $en && $i == 0 && $n > 2 && $p eq "," && $base =~ /^(so|okay|ok|well|like)$/;
+        if ($cap) { $tok = ucfirst($tok) unless $tok =~ /^[a-z\x80-\xFF]*[a-z][A-Z]/; $cap = 0; }
         $out = $out eq "" ? $tok : "$out $tok";
       }
       # Capitalise the first letter (whisper starts some results lower case: 14 of 308 of the owner\x27s
@@ -519,6 +529,7 @@ stop() {
   # stop would end the new recording.
   local tail_ms="${WF_TAIL_MS:-100}" tail_used=0 sz_up pid0 pid1
   case "$tail_ms" in ''|*[!0-9]*) tail_ms=0 ;; esac
+  tail_ms=$((10#$tail_ms))        # "08" is decimal, not a bad octal number
   [ "$tail_ms" -gt 500 ] && tail_ms=500
   # The clip as it stood at key-up: decides the tail, and trims what a slow-to-stop sox records
   # after it (see below). printf is the builtin. Measured cost of the default 100 ms tail: about

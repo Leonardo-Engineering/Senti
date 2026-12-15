@@ -36,8 +36,11 @@ WF_CONFIG_VERSION=10
 # (and launchd restarted the speech server forever). wf_read_local restores the caller's -u.
 wf_read_local() {
   [ -f "$HOME/.config/senti/config.local.sh" ] || return 0
-  case $- in *u*) set +u; . "$HOME/.config/senti/config.local.sh"; set -u ;;
-             *)   . "$HOME/.config/senti/config.local.sh" ;; esac
+  # "|| true": the file's last line may be false (a guarded line such as [ -d X ] && WF_VAULT=X),
+  # and a caller running set -e (senti-serve.sh) then exited before starting the speech server.
+  case $- in *u*) set +u; . "$HOME/.config/senti/config.local.sh" || true; set -u ;;
+             *)   . "$HOME/.config/senti/config.local.sh" || true ;; esac
+  return 0
 }
 wf_read_local
 
