@@ -19,7 +19,7 @@ This repository is the source. `./install.sh` copies it into place:
 | `app/` | `~/Applications/Senti.app` |
 
 Edit files here, then run `./install.sh` again. Don't edit the installed copies: the next install
-overwrites the scripts and `init.lua`. `replacements.txt`, `brain-map.txt` and `eval/cases.txt` are
+overwrites the scripts and `init.lua`. `replacements.txt`, `snippets.txt`, `brain-map.txt` and `eval/cases.txt` are
 installed only when missing, so your local tuning survives. `config.sh` is the shipped defaults:
 `senti-config.sh` replaces it on every install and keeps the previous one as `config.sh.v<N>.bak`.
 User settings live in `config.local.sh`, which nothing overwrites. If you change the schema, bump

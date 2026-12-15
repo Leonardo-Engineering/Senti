@@ -33,7 +33,7 @@
 #     default list, and the Obsidian bridge is off unless WF_BRAIN=1.
 #   - Notes and folders that resolve outside the listed folders, including through
 #     symlinks, are ignored and logged as "ignored (outside the allowlist)".
-#   - Digest is hard-capped (WF_BRAIN_MAX chars). A note (or Notion page) can control
+#   - Digest is hard-capped (WF_BRAIN_MAX bytes). A note (or Notion page) can control
 #     exactly what Senti sees by adding a "Senti" heading: then ONLY that section is used.
 #   - The log says "brain: prepared" when a digest is built (for Obsidian that happens at
 #     key-down, when nothing has left the Mac) and senti-lib.sh logs "sent: vault" or

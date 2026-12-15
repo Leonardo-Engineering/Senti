@@ -102,7 +102,7 @@ shasum -a 256 -c SHA256SUMS
 
 - **Accessibility** (to see the hold keys and type): usually prompted on first use.
 - **Microphone**: menu-bar icon → *Troubleshooting → Test Microphone…* → Allow.
-- **Screen Recording** (only for Context, and for Prompt with screenshots): menu-bar icon →
+- **Screen Recording** (only for Context, and for Prompt and Command while **Use Screenshots in Prompt** is on): menu-bar icon →
   *Troubleshooting → Allow Screen Recording…*, then relaunch Hammerspoon.
 
 **Language.** English by default. Pick another language, or automatic detection, in the menu bar
@@ -168,7 +168,7 @@ shell history.
 
 ## Voice check
 
-New, not in a release yet (see CHANGELOG.md, Unreleased). On a first install, before the key panel, a short voice check opens (about 2 minutes; the menu bar's
+On a first install, before the key panel, a short voice check opens (about 2 minutes; the menu bar's
 **Voice Check…** runs it again). You read 2 sentences, answer 1 question, and say the names you use
 (projects, tools, people), each twice: up to 10 names of up to 4 words and 40 characters, in plain letters, digits, spaces,
 `.`, `'` and `-` (no accented letters yet). Senti hears every take with its own dictation path, shows what it
@@ -643,6 +643,7 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
 - `senti-voicecheck.sh`: the voice check's takes, the name tests on your own recordings, and saving what you keep.
 - `senti-ai.sh`: the one AI call, text and vision, for every provider. Prepends the operating layer.
 - `senti-key.sh`: stores, tests and reports keys (Keychain), and picks the provider and model.
+- `senti-lib.sh`: the context both Prompt paths share, and what is prepared at key-down.
 - `senti-target.sh` / `senti-session.sh` / `senti-brain.sh`: per-model notes (off by default), per-window memory, notes.
 - `senti-prompt.sh`: Prompt mode without a screenshot.
 - `senti-vision.sh`: Context, and Prompt with a screenshot.

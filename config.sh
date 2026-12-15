@@ -224,7 +224,7 @@ WF_TARGET_PREF="${WF_TARGET_PREF:-$HOME/.cache/senti/target.pref}"
 # WF_BRAIN=1
 # WF_BRAIN_DIRS=$'Projects\nWork'              # vault folders it may read, one per line
 # WF_VAULT="$HOME/Documents/Obsidian Vault"
-# WF_BRAIN_MAX=700                            # digest cap, chars
+# WF_BRAIN_MAX=700                            # digest cap, bytes
 # Retrieval, also off by default: on a heavy turn, add ONE more note from the same project
 # folder, the best keyword match (SQLite FTS5, in memory, nothing stored) for what you said,
 # capped at WF_BRAIN_MAX like the main note. Needs WF_BRAIN=1. On a synthetic vault it found

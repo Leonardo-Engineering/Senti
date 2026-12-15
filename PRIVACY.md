@@ -63,7 +63,7 @@ To see what would be sent, without sending anything to your AI provider, run
 `bash ~/.config/senti/senti-brain.sh --preview <project>`. With Notion on, this reads the mapped page
 from Notion.
 
-Senti prepares the window title, session and Obsidian part locally when you press right ⌘, before you
+Senti prepares the window title, session and Obsidian part locally when you start Prompt or Command (right ⌘, ⌃⌥P, ⌃⌥C), before you
 speak. Nothing is sent until a heavy turn's request goes out. The retrieved note and the Notion read
 happen only on a heavy turn, after you stop speaking: never at key-down. A Notion read that fails or
 takes longer than `WF_NOTION_TIMEOUT` (2.5 seconds) adds nothing. Each part that joins a request is
@@ -134,11 +134,11 @@ Some of this is sent, as the tables above say. The rest never leaves the Mac.
 |---|---|---|
 | macOS Keychain, service `io.senti` | Your API key for each provider, and your Notion token (account `notion`) | Until you remove it (the key panel, `senti-key.sh clear <provider>` or `clear notion`, or `uninstall.sh`) |
 | `~/.config/senti/<provider>-key`, `notion-key` | Your key or token, only when the Keychain was locked or unavailable. Mode 600, plain text | Until you remove it |
-| `~/.config/senti/ai.pref`, `ui.pref` | Your provider, model, screenshot and mute choices, and whether the key panel was shown | Until you change them |
+| `~/.config/senti/ai.pref`, `ui.pref` | Your provider, model, screenshot, mute and Fn choices, and whether the key panel and the voice check were shown | Until you change them |
 | `~/.cache/senti/lang.pref`, `model.pref` | The language and speech model you picked in the menu | Until you change them |
 | `~/.config/senti/config.local.sh`, `snippets.txt`, `replacements.txt`, `brain-map.txt` | Your own settings, snippets, dictionary and note mappings | Until you remove them |
 | `~/.cache/senti/capture.wav`, `screen.png`, `screen-small.jpg`, `selection.txt`, `ctx-*` | The audio, screenshot, selected text and prepared context of the current turn. `ctx-shot.jpg` is the screenshot shrunk at key-down | Deleted at the end of each turn, when Senti starts, and every 60 seconds while it is idle |
-| `~/.cache/senti/brain/notion-<page id>.txt` | The digest of a mapped Notion page, after the rules above (never the whole page). Mode 600 | Reused for 10 minutes (`WF_NOTION_TTL_MIN`), then deleted at the next read, the next right ⌘ press, or the session sweep at launch and every 30 minutes. All are deleted once Notion is turned off |
+| `~/.cache/senti/brain/notion-<page id>.txt` | The digest of a mapped Notion page, after the rules above (never the whole page). Mode 600 | Reused for 10 minutes (`WF_NOTION_TTL_MIN`), then deleted at the next read, the next start of Prompt or Command, or the session sweep at launch and every 30 minutes. All are deleted once Notion is turned off |
 | `~/.cache/senti/sessions/<window>.tsv` | Session memory: Prompt, Command and Context turns, the first 200 bytes of each, at most 12 per window. Mode 600 | Turns older than 24 hours are never recalled. Files are deleted 24 hours after their last turn, at launch and every 30 minutes while Senti runs |
 | `~/.cache/senti/mictest.wav` | The 1.2 second clip of the menu's microphone test | Swept like `capture.wav` |
 | `~/.cache/senti/voicecheck/<take>/` | The voice check's takes (the 2 sentences you read, your answer to its question, 2 takes per name, 40 seconds at most each) and what Senti heard. Folder mode 700 | Only while the voice check window is open: deleted when it closes, when Senti starts, and by the 60 second sweep whenever the window is not open |
@@ -195,7 +195,10 @@ with your Keychain items, and about the speech models. See the README's Uninstal
 
 ## Changes
 
-- **1 December 2026 (unreleased):** a voice check (opened on a first install, or from the menu) records
+- **9 December 2026 (1.5.0):** holding Fn now dictates on your Mac and sends nothing. Before, Fn was Command:
+  with nothing selected it sent your words, and a screenshot when screenshots were on, to your AI provider.
+  `fn_command=1` in `~/.config/senti/ui.pref` brings the old Fn back.
+- **9 December 2026 (1.5.0):** a voice check (opened on a first install, or from the menu) records
   short takes that go only to the speech server on your Mac, stay in `~/.cache/senti/voicecheck/` while its
   window is open and are deleted when it closes. What you choose to save is written to `replacements.txt`;
   nothing is sent anywhere.

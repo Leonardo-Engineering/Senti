@@ -8,7 +8,7 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ### Added
 
-- A voice check: on a first install, before the key panel, a window (and the menu's **Voice check…**) has you
+- A voice check: on a first install, before the key panel, a window (and the menu's **Voice Check…**) has you
   read 2 sentences, answer 1 question and say the names you use, each twice, then shows per name what Senti
   will do and saves only what you keep. It never promises the names will always be right. Its engine
   (`senti-voicecheck.sh`) hears short
