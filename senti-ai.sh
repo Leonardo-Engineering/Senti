@@ -26,7 +26,7 @@
 # Prints ONLY the model's text. Exit codes (every wrapper keeps them; senti.lua maps them
 # to notices): 10 no key, 11 key refused (401/403), 12 quota or credit, 13 model not
 # offered, 14 the model declined, 15 network, 16 provider server error, 17 empty or cut-off answer,
-# 18 request rejected, 1 bad input (missing image).
+# 18 request rejected, 19 the Keychain is locked and there is no key file, 1 bad input (missing image).
 #
 # Logging: one `ai:` line per call with COUNTS only (provider, model, effort, ms, tokens).
 # Error lines carry a fixed string for 401/403 and are scrubbed of anything key-shaped,
@@ -70,6 +70,11 @@ if [ "${SENTI_AI_DRYRUN:-0}" != "1" ]; then
   senti_key_read "$PROVIDER" && { KEY="$SENTI_KEY_VALUE"; KEYSRC="$SENTI_KEY_SOURCE"; }
 fi
 SENTI_KEY_VALUE=""
+# No key because the Keychain is locked (and no key file): say that, not "add a key".
+if [ -z "$KEY" ] && [ "${SENTI_AI_DRYRUN:-0}" != "1" ] && [ "${SENTI_KC_LOCKED:-}" = 1 ]; then
+  echo "$(date '+%F %T') ai: no key read, the Keychain is locked ($PROVIDER)" >> "${WF_LOG:-/dev/null}"
+  printf ''; exit 19
+fi
 
 SENTI_KEY="$KEY" \
 SENTI_KEYSRC="$KEYSRC" \

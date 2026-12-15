@@ -484,6 +484,15 @@ FP="$(/usr/bin/stat -f '%Lp' "$CFG/openrouter-key" 2>/dev/null)"
 [ "$RC" = 19 ] && [ "$FP" = 600 ] && ok "no Keychain: the key goes to a mode 600 file and set exits 19" || bad "file fallback: exit $RC mode ${FP:-none}"
 R2="$(SENTI_SECURITY=/nonexistent bash -c 'source "$HOME/.config/senti/config.sh"; source "$1"; senti_key_read openrouter; [ "$SENTI_KEY_VALUE" = "$2" ] && echo "$SENTI_KEY_SOURCE"' _ "$KEY" "$C3")"
 [ "$R2" = file ] && ok "the read path falls back to the file when there is no Keychain item" || bad "file fallback read gave '$R2'"
+# A locked keychain blocks until the alarm. The auto tier used to wait for it once per provider and
+# once more for the call, then said "add a key" (exit 10). One wait, and the Keychain notice (19).
+mkdir -p "$SBT/klock"
+printf '#!/bin/bash\necho called >> "%s/klock/calls"\nkill -ALRM $$\n' "$SBT" > "$SBT/klock/security"; chmod +x "$SBT/klock/security"
+LKH="$SBT/lockhome"; mkdir -p "$LKH/.config" "$LKH/.cache/senti" "$LKH/Library/Logs"; cp -R "$CFG" "$LKH/.config/senti"
+/bin/rm -f "$LKH/.config/senti/"*-key "$LKH/.config/senti/ai.pref"
+HOME="$LKH" SENTI_SECURITY="$SBT/klock/security" SENTI_KEYCHAIN= SENTI_PROVIDER= SENTI_MODEL= SENTI_AI_DRYRUN=0 SENTI_IN=hi bash "$LKH/.config/senti/senti-ai.sh" >/dev/null 2>&1; LRC=$?
+LCALLS="$(/usr/bin/grep -c called "$SBT/klock/calls" 2>/dev/null)"
+[ "$LRC" = 19 ] && [ "$LCALLS" = 1 ] && ok "a locked Keychain is asked once and the turn ends with the Keychain notice (19)" || bad "locked Keychain: exit $LRC after ${LCALLS:-0} reads (want 19 after 1)"
 # A SENTI_KEYCHAIN path with a space once sent a test item to the LOGIN keychain (security -i
 # splits on spaces). Every Keychain call must refuse it. The security binary here is a stub
 # that only logs, so even a broken guard cannot reach a real keychain.

@@ -178,8 +178,7 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
   `.claude/tmp/team/audit3-*-report.md` and `scratch/audit3-*/`. Rules that came out of it: `wf.titleHead`
   strips spinner glyphs and unread counts before the focus comparison; `wf.runCommand` hands back when focus
   moved BEFORE it reads a selection; a pinned model drives both kinds even with the provider pinned; text cut
-  by bytes must drop a split UTF-8 character; `stop` waits up to 0.5 s for `start`'s pidfile. Known and left (traced, not reproducible without real hardware or a locked keychain): a locked login
-  keychain on the auto tier costs up to 4 alarms of 5 s and ends as exit 10, not 19; a sox that needs SIGKILL
+  by bytes must drop a split UTF-8 character; `stop` waits up to 0.5 s for `start`'s pidfile. Known and left (traced, not reproducible without real hardware or a locked keychain): a sox that needs SIGKILL
   leaves an unfinished WAV that can be gated as a tap; a muted output device that disconnects mid-turn can come
   back muted; with 2 keyboards `watchHold` may read the other one's flags. Also left:
   the focus check ignores counts and leading symbols, so 2 tabs of ONE window titled "Untitled (1)" and
@@ -221,7 +220,8 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
   - Exit codes, kept by every wrapper and mapped to notices in senti.lua: 10 no key,
     11 key refused (401/403; the log gets a fixed string, never the provider's message),
     12 quota, 13 model not offered, 14 declined, 15 network, 16 server error, 17 empty
-    answer, 18 request rejected. Redirects are refused (the key never follows one).
+    answer, 18 request rejected, 19 the Keychain is locked and no key file exists (a locked Keychain is
+    asked once per call, `SENTI_KC_LOCKED`; before 15 Dec 2026 the auto tier waited 4 alarms and said "add a key"). Redirects are refused (the key never follows one).
   - `SENTI_AI_DRYRUN=1` prints the request with `[key]` and `<N bytes>`: no key, no network.
   - One `ai:` log line per call, counts only (provider, model, effort, ms, tokens, key
     source). `~/.cache/senti/last-request.json` (600) names the parts of the last request

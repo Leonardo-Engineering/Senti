@@ -6,6 +6,8 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ### Fixed
 
+- With the macOS Keychain locked, an AI turn waited up to 20 seconds and then asked for a key. It now waits
+  once (5 seconds) and says the Keychain is locked.
 - A screenshot that could not be shrunk was sent at full size. Now it is not sent: Prompt goes on with your
   words alone, and Context stops and hands your words back.
 

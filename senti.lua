@@ -295,6 +295,8 @@ wf.NOTICE = {
   [18] = "<P> rejected the request.",
   [19] = "The macOS Keychain is locked or unavailable; Senti will use the key file instead",
 }
+-- A turn that ends with 19 had no key file to fall back on (senti-ai.sh); the text above is for saving a key.
+wf.NOTICE_LOCKED = "The macOS Keychain is locked, so Senti could not read your key. Unlock it and try again."
 wf.NOTICE_OTHER = "The request failed. Check your network, and your key in Senti menu ▸ AI ▸ Provider and Key."
 local CLIP_LINE = "What you said is on the clipboard."
 local SEL_LINE = "Your selection is unchanged."
@@ -302,12 +304,11 @@ local SEL_LINE = "Your selection is unchanged."
 -- mode "command" restores the user's own clipboard and leaves the selection alone, so it
 -- must never claim the words are on the clipboard. Every other AI mode hands them back.
 function wf.noticeFor(code, label, model, mode)
-  local t = wf.NOTICE[code] or wf.NOTICE_OTHER
+  local t = (code == 19 and wf.NOTICE_LOCKED) or wf.NOTICE[code] or wf.NOTICE_OTHER
   t = t:gsub("<P>", function() return label or "The provider" end)
        :gsub("<id>", function() return model or "you picked" end)
   t = t:gsub("^Add a ([AEIOU])", "Add an %1")   -- an article that fits OpenAI or Anthropic
   t = t:gsub(" " .. CLIP_LINE:gsub("%.", "%%.") .. "$", "")
-  if code == 19 then t = t .. "." end
   return t .. "\n" .. ((mode == "command") and SEL_LINE or CLIP_LINE)
 end
 
