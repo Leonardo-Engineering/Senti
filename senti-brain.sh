@@ -116,7 +116,9 @@ sub digest {
   my $d = section($t, "(?i:Senti|Sanele)");
   if (!defined $d) {
     $d = section($t, "For future Claude");
-    $d = undef if defined $d && $d !~ /\S/;
+    # An empty one falls through to the first lines below: except for a Notion page
+    # (SENTI_BD_STRICT), where an empty section the author made sends nothing.
+    $d = undef if defined $d && $d !~ /\S/ && !$ENV{SENTI_BD_STRICT};
   }
   if (!defined $d) {
     (my $u = $t) =~ s/\A---\n.*?\n---\n//s;
@@ -195,8 +197,7 @@ DIRS="${WF_BRAIN_DIRS:-}"
 # components. Asked of the path as typed AND of the resolved path (inside_roots), so a symlink
 # into People, a PEOPLE/ spelling or a listed folder that is People itself are all refused.
 is_people() {
-  local lp; lp="$(printf '%s' "/$1/" | /usr/bin/tr 'A-Z' 'a-z')"
-  case "$lp" in */people/*) return 0 ;; esac
+  case "/$1/" in */[Pp][Ee][Oo][Pp][Ll][Ee]/*) return 0 ;; esac    # no spawn: this runs per map line
   return 1
 }
 in_allowlist() {   # vault-relative path inside an allowlisted dir, no escape hatches
@@ -680,7 +681,9 @@ notion_digest() {
     return 0
   fi
   case "$out" in *$'\n'*) out="${out#*$'\n'}" ;; *) out="" ;; esac
-  NDIGEST="$(printf '%s' "$out" | brain_digest -)"
+  # Strict gate (an empty For future Claude toggle must not fall back to the page's first lines),
+  # and the line that closes a toggle is structure, never text to send.
+  NDIGEST="$(printf '%s' "$out" | SENTI_BD_STRICT=1 brain_digest - | /usr/bin/sed -E '/^#{1,6} \(after the toggle\)$/d')"
   out=""
   blog "notion page ${pid:0:8} fetched in ${ms} ms, ${#NDIGEST} chars after the gate"
   # The gated digest only (an empty one too, so an empty page is not fetched every turn).

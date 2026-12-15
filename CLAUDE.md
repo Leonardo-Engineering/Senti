@@ -555,7 +555,8 @@ hostile input, not a remote attacker. Verified defenses — don't regress them:
   switches) and Restart Speech Engine are counted apart (`wf.engineSwitches`, `wf.engineRestarting`: with one flag a
   finished language change ended a restart's refusal); `wf.engineRefuse` then refuses a hold with a notice,
   because a turn that found no server lost its audio. They clear when the switch ends, when the server answers,
-  and on a 45 s timer so the refusal can never stay on. `wf.engineBusy` is the other direction.
+  and on a 90 s timer (longer than any reload) so the refusal can never stay on. A voice-check take is refused
+  the same way, and a second Restart press starts a new poll generation. `wf.engineBusy` is the other direction.
   Same day: the cancel callback sweeps the cache only when idle (a late one deleted the next recording's
   audio), and Command's Cmd+C waits for held modifiers, then checks focus again before it copies.
 - **`config.local.sh` is sourced with `|| true`:** a false last line (`[ -d X ] && WF_VAULT=X`) made

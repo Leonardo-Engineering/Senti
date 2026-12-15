@@ -847,6 +847,8 @@ TOKEN, MARK, LOG = E["SENTI_MOCK_TOKEN"], E["SENTI_MOCK_MARK"], E["SENTI_MOCK_LO
 OK, TOG, SLOW, ERR, REDIR = ("%d1111111-aaaa-4bbb-8ccc-000000000000" % i for i in range(1, 6))
 KIDS = "61111111-aaaa-4bbb-8ccc-000000000000"
 EMPT = "71111111-aaaa-4bbb-8ccc-000000000000"
+FFCE = "81111111-aaaa-4bbb-8ccc-000000000000"
+NEST = "91111111-aaaa-4bbb-8ccc-000000000000"
 LOCK = threading.Lock()
 N = [0]
 def blk(ty, text, **kw):
@@ -866,6 +868,11 @@ PAGES = {
                    blk("paragraph", "outside-" + MARK),
                    blk("heading_2", "Later"), blk("paragraph", "later-" + MARK)], None),
     (KIDS, None): ([blk("paragraph", "toggled-" + MARK)], None),
+    (FFCE, None): ([blk("paragraph", "ffcbefore-" + MARK), blk("heading_2", "For future Claude", has_children=False, is_toggleable=True),
+                    blk("paragraph", "ffcafter-" + MARK), blk("heading_2", "Later")], None),
+    (NEST, None): ([blk("heading_1", "Senti"), blk("paragraph", "outer-" + MARK),
+                    blk("heading_2", "For future Claude", id=KIDS, has_children=True, is_toggleable=True),
+                    blk("paragraph", "tail-" + MARK)], None),
     (EMPT, None): ([blk("heading_2", "Senti", has_children=False, is_toggleable=True),
                     blk("paragraph", "afterempty-" + MARK), blk("heading_2", "Later")], None),
 }
@@ -923,6 +930,8 @@ else
     "nbeta = notion:21111111-aaaa-4bbb-8ccc-000000000000" \
     "nslow|notion:31111111aaaa4bbb8ccc000000000000" "nerr|notion:41111111aaaa4bbb8ccc000000000000" \
     "nempty|notion:71111111aaaa4bbb8ccc000000000000" \
+    "nffce|notion:81111111aaaa4bbb8ccc000000000000" \
+    "nnest|notion:91111111aaaa4bbb8ccc000000000000" \
     "nredir|notion:51111111aaaa4bbb8ccc000000000000" > "$SBT/notion-map.txt"
   NENV=(env WF_BRAIN_NOTION=1 WF_NOTION_API="http://127.0.0.1:$NPORT" WF_BRAIN_MAP="$SBT/notion-map.txt")
   BR="$CFG/senti-brain.sh"; BC="$WF_RUN/brain"
@@ -931,6 +940,10 @@ else
   case "$NO" in *private-$NMARK*|*after-$NMARK*|*intro-$NMARK*) bad "Notion digest carried text outside the Senti section" ;;
     *"senti-$NMARK first fact"*"second fact"*) ok "a mapped Notion page (a notion.so URL) yields its Senti section, found on the second page of results" ;;
     *) bad "mapped Notion page gave: ${NO:0:80}" ;; esac
+  NO4="$("${NENV[@]}" SENTI_SLABEL="nffce — x" bash "$BR" --notion 2>/dev/null)"
+  case "$NO4" in *"ffcbefore-$NMARK"*|*"ffcafter-$NMARK"*) bad "PRIVACY: an empty For future Claude toggle sent the page's other text" ;; *) ok "an empty For future Claude toggle on a Notion page sends nothing" ;; esac
+  NO5="$("${NENV[@]}" SENTI_SLABEL="nnest — x" bash "$BR" --notion 2>/dev/null)"
+  case "$NO5" in *"after the toggle"*) bad "the toggle's closing marker was sent as text" ;; *"outer-$NMARK"*) ok "a toggle inside a Senti section: the section is sent and the closing marker is not" ;; *) bad "nested toggle page gave: ${NO5:0:80}" ;; esac
   NO3="$("${NENV[@]}" SENTI_SLABEL="nempty — x" bash "$BR" --notion 2>/dev/null)"
   case "$NO3" in *"afterempty-$NMARK"*) bad "PRIVACY: text after an EMPTY Senti toggle was sent" ;; *) ok "an empty Senti toggle sends nothing that follows it" ;; esac
   NO2="$("${NENV[@]}" SENTI_SLABEL="nbeta — x" bash "$BR" --notion 2>/dev/null)"

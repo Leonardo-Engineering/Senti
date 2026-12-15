@@ -40,13 +40,15 @@ wf_read_local() {
   # and a caller running set -e (senti-serve.sh) then exited before starting the speech server.
   # -e is switched off for the read as well: in bash 3.2 "|| true" does not stop exit-on-error
   # inside a sourced file, so a bare failing line ([ -d /nope ]) still ended the caller.
-  local had_u=0 had_e=0
-  case $- in *u*) had_u=1 ;; esac
-  case $- in *e*) had_e=1 ;; esac
+  # The names are odd on purpose: the sourced file runs in this scope and could set plainer ones.
+  local _wf_rl_u=0 _wf_rl_e=0
+  case $- in *u*) _wf_rl_u=1 ;; esac
+  case $- in *e*) _wf_rl_e=1 ;; esac
+  readonly _wf_rl_u _wf_rl_e 2>/dev/null
   set +u; set +e
   . "$HOME/.config/senti/config.local.sh" || true
-  [ "$had_u" = 1 ] && set -u
-  [ "$had_e" = 1 ] && set -e
+  [ "$_wf_rl_u" = 1 ] && set -u
+  [ "$_wf_rl_e" = 1 ] && set -e
   return 0
 }
 wf_read_local
