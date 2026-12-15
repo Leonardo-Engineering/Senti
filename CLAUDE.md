@@ -56,7 +56,7 @@ This repo is the **source**. It is not where the app runs. `./install.sh` deploy
 
 | Repo file | Deploys to |
 |---|---|
-| `senti-*.sh`, `config.sh`, `ai-models.json`, `vocabulary.txt`, `replacements.txt`, `prompts/`, `eval/` | `~/.config/senti/` |
+| `senti-*.sh`, `config.sh`, `ai-models.json`, `vocabulary.txt`, `replacements.txt`, `snippets.txt`, `brain-map.txt`, `prompts/`, `eval/` | `~/.config/senti/` |
 | `senti.lua` | `~/.hammerspoon/init.lua` |
 | `io.senti.server.plist` (with `__HOME__` substituted) | `~/Library/LaunchAgents/` |
 | `app/` | `~/Applications/Senti.app` |
@@ -160,7 +160,7 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
 | `uninstall.sh` (repo only) | asks, then removes the LaunchAgent, restores `init.lua`, removes app, cache, logs; asks again for keys and models |
 
 - **Engine:** `whisper-cpp` (brew) kept warm in Metal by launchd `io.senti.server`
-  (`senti-serve.sh`). base.en (Fast ~0.2s) / large-v3-turbo-q5 (Accurate). Model choice
+  (`senti-serve.sh`). base.en (Fast, 0.2 to 0.4 s) / large-v3-turbo-q5 (Accurate). Model choice
   in `~/.cache/senti/model.pref` via `senti-model.sh`.
 - **Language:** `WF_LANG` resolves env / `config.local.sh` → `~/.cache/senti/lang.pref` (menu, via
   `senti-model.sh lang <code|auto>`, read with `read`, never sourced, validated) → `en`. It rides EACH
@@ -590,7 +590,7 @@ bash ~/.config/senti/senti-selftest.sh          # full suite: engine, transcript
 bash senti-selftest.sh --ci                     # from a checkout: offline sandbox only (throwaway HOME + keychain); CI runs this
 bash ~/.config/senti/senti-key.sh status        # provider, model, key presence and source (never the key)
 bash ~/.config/senti/senti-dictate.sh server    # → server up/down
-hs -c 'return wf.diag()'                        # state / eventtap / mic / model
+hs -c 'return wf.diag()'                        # state / eventtap / mic / model (only after `touch ~/.cache/senti/allow-ipc` and a reload; ipc is off by default)
 tail -f ~/Library/Logs/senti.log                # runtime log
 python3 tools/prompt-eval.py check                # from a checkout: eval cases and craft examples are well-formed (no network)
 bash ~/.config/senti/senti-eval.sh ab base kb     # LEGACY A/B (prompt text, no reference); use tools/prompt-eval.py

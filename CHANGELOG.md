@@ -6,6 +6,8 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ### Changed
 
+- The README's download lines for the 2 optional speech models now check each file against its publisher's
+  SHA-256.
 - `senti.log` no longer grows for ever: past 5 MB it becomes `senti.log.1` (one previous file is kept).
   `WF_LOG_MAX_KB` in `config.local.sh` changes the size; 0 turns it off.
 

@@ -112,11 +112,13 @@ does not know falls back to English). The opening phrases that ask for more cont
 Prompt mode ("think hard", "today let's work on") are English only.
 
 **Fast model (optional).** For a faster, English-only model, download it (148 MB) and switch in the
-menu bar (**Dictation → Fast**). This download is not checksum-verified:
+menu bar (**Dictation → Fast**). The last line checks the file against the SHA-256 its publisher lists
+(read on 15 December 2026) and must print `OK`; if it does not, delete the file:
 
 ```bash
 curl -L -o ~/.local/share/whisper-models/ggml-base.en.bin \
   https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin
+echo "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002  $HOME/.local/share/whisper-models/ggml-base.en.bin" | shasum -a 256 -c -
 ```
 
 **Parakeet (optional).** NVIDIA's Parakeet model runs through the `parakeet-cli` that Homebrew's
@@ -130,8 +132,7 @@ Parakeet fails or takes longer than 10 seconds (`WF_PARAKEET_TIMEOUT`, 1 to 30).
 ```bash
 curl -L -o ~/.local/share/whisper-models/ggml-parakeet-tdt-0.6b-v3-q8_0.bin \
   https://huggingface.co/ggml-org/parakeet-GGUF/resolve/main/ggml-parakeet-tdt-0.6b-v3-q8_0.bin
-shasum -a 256 ~/.local/share/whisper-models/ggml-parakeet-tdt-0.6b-v3-q8_0.bin
-# 4d64e9e96c2792186d072fde0034df0ad670cf680a2f53069052ead827fd600e
+echo "4d64e9e96c2792186d072fde0034df0ad670cf680a2f53069052ead827fd600e  $HOME/.local/share/whisper-models/ggml-parakeet-tdt-0.6b-v3-q8_0.bin" | shasum -a 256 -c -
 ```
 
 The model is NVIDIA's `parakeet-tdt-0.6b-v3` (CC-BY-4.0), converted by the whisper.cpp project.
