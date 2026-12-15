@@ -1901,8 +1901,10 @@ fi
 echo "── upkeep ──"
 MS="$(bash "$CFG/senti-model.sh" menu 2>/dev/null)"
 case "$MS" in "up accurate "*" no"|"down accurate "*" no"|"up "*" "*" yes"|"down "*" "*" yes"|"up fast "*|"down fast "*) ok "senti-model.sh menu answers the menu's 4 questions in one line ($MS)" ;; *) bad "senti-model.sh menu printed: $MS" ;; esac
-/usr/bin/grep -q "' menu\")\|shq(wf.MODELSH) .. \" menu\"" "$SRC/senti.lua" && ! /usr/bin/grep -q "MODELSH .. \"' has-parakeet\"" "$SRC/senti.lua" \
-  && ok "the menu reads the engine, model, language and Parakeet in one process" || bad "senti.lua still spawns one process per menu question"
+if [ -f "$LUA_SRC" ]; then   # the checkout's senti.lua, or the installed init.lua
+  /usr/bin/grep -q "' menu\")\|shq(wf.MODELSH) .. \" menu\"" "$LUA_SRC" && ! /usr/bin/grep -q "MODELSH .. \"' has-parakeet\"" "$LUA_SRC" \
+    && ok "the menu reads the engine, model, language and Parakeet in one process" || bad "senti.lua still spawns one process per menu question"
+fi
 # The log is capped by the session sweep. Sandbox HOME only: this must never rotate a real log.
 case "$HOME" in "$SBT"/*)
   /bin/cp "$WF_LOG" "$SBT/log.keep" 2>/dev/null; /bin/rm -f "$WF_LOG.1"

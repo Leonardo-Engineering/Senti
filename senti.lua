@@ -147,6 +147,8 @@ function wf.parseKeyStatus(text, decode)
   local ok, t = pcall(decode, text)
   if not ok or type(t) ~= "table" then return nil, "not json" end
   local out = { keys = {}, active = nil }
+  -- A locked Keychain reports its keys as absent: remember why, so a turn says "locked", not "add a key".
+  if t.keychain == "unavailable" then out.keychain = "unavailable" end
   local keys = type(t.keys) == "table" and t.keys or {}
   for _, p in ipairs(wf.PROVIDERS) do
     local k = type(keys[p]) == "table" and keys[p] or {}
@@ -298,7 +300,7 @@ wf.NOTICE = {
   [19] = "The macOS Keychain is locked or unavailable; Senti will use the key file instead",
 }
 -- A turn that ends with 19 had no key file to fall back on (senti-ai.sh); the text above is for saving a key.
-wf.NOTICE_LOCKED = "The macOS Keychain is locked, so Senti could not read your key. Unlock it and try again."
+wf.NOTICE_LOCKED = "The macOS Keychain is locked or unavailable, so Senti could not read your key. Unlock it and try again."
 wf.NOTICE_OTHER = "The request failed. Check your network, and your key in Senti menu ▸ AI ▸ Provider and Key."
 local CLIP_LINE = "What you said is on the clipboard."
 local SEL_LINE = "Your selection is unchanged."
@@ -1692,7 +1694,7 @@ function wf.runScript(args, spoken, cb)
     wf.log("runScript: could not create task")
     -- The turn's callback must still run (as a failure), or the turn sits in "working" until
     -- the 75 s watchdog.
-    if cb then hs.timer.doAfter(0, function() cb(127, "", "") end) end
+    if cb then wf.rsFailTimer = hs.timer.doAfter(0, function() wf.rsFailTimer = nil; cb(127, "", "") end) end   -- on wf.*: never collected
     return nil
   end
   t:setEnvironment({
@@ -2675,8 +2677,9 @@ function wf.handleTranscript(raw, turn, clipOnly)
       if wf.hasAIKey() then wf.log("keys: status re-read, a key is there now"); wf.runAIMode(raw, turn); return end
       wf.pending = nil
       wf.setState("idle"); wf.setPrivateClipboard(raw); wf.sweepCache()
-      wf.log("ai mode " .. tostring(wf.mode) .. ": no key for " .. wf.active().provider .. ", words left on the clipboard")
-      wf.notify(wf.noticeFor(10, wf.providerLabel(wf.active().provider), nil, "prompt"), 6, wf.TONE.warn)
+      local locked = wf.keys and wf.keys.keychain == "unavailable"
+      wf.log("ai mode " .. tostring(wf.mode) .. ": no key for " .. wf.active().provider .. (locked and " (the Keychain is locked or unavailable)" or "") .. ", words left on the clipboard")
+      wf.notify(wf.noticeFor(locked and 19 or 10, wf.providerLabel(wf.active().provider), nil, "prompt"), 6, wf.TONE.warn)
     end)
     return
   end
