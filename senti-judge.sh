@@ -32,8 +32,12 @@ MODE="${1:-score}"
 AI="$HOME/.config/senti/senti-ai.sh"
 IDEA="${SENTI_IN:-}"
 DEST="${SENTI_DEST:-}"
-JP="${SENTI_JUDGE_PROVIDER:-openai}"
 JM="${SENTI_JUDGE_MODEL:-gpt-6-luna}"
+# The provider defaults to openai only with the default model: SENTI_JUDGE_MODEL=claude-... alone
+# used to be sent to api.openai.com. Left empty, senti-ai.sh infers it from the model.
+if [ -n "${SENTI_JUDGE_PROVIDER:-}" ]; then JP="$SENTI_JUDGE_PROVIDER"
+elif [ -n "${SENTI_JUDGE_MODEL:-}" ]; then JP=""
+else JP="openai"; fi
 JE="${WF_JUDGE_EFFORT:-low}"
 
 DIMS='Judge on: (1) faithfulness — every specific in the rough idea survives, nothing invented;

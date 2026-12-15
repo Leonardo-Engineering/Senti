@@ -579,7 +579,7 @@ def children(block, pages):
 HEAD = {"heading_1": 1, "heading_2": 2, "heading_3": 3, "heading_4": 4}
 PREFIX = {"paragraph": "", "callout": "", "code": "", "bulleted_list_item": "- ", "toggle": "- ",
           "numbered_list_item": "1. ", "quote": "> ", "to_do": "- [ ] "}
-GATED = re.compile(r"(?:Senti|Sanele|For future Claude)[ \t]*\Z")
+GATED = re.compile(r"(?:Senti|Sanele|For future Claude)[ \t]*\Z", re.I)   # any letter case, as the gate itself
 def rich(b):
     t = b.get(b.get("type") or "")
     if not isinstance(t, dict) or not isinstance(t.get("rich_text"), list):

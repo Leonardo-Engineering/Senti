@@ -443,6 +443,10 @@ The speech model stays loaded so dictation starts fast. On the same Mac the spee
 Senti uses the provider you pick in the menu. With none picked, it uses the first provider that has a
 key: OpenAI, then Anthropic, then OpenRouter.
 
+OpenAI is the only provider Senti has been run against with a real key. The Anthropic and OpenRouter
+requests are tested offline (the request Senti builds, and how a refused key is handled), not with a live
+call. If one of them fails for you, please open an issue.
+
 Every week, `tools/models-watch.py` compares the model list and the prompting notes behind Prompt mode with
 OpenRouter's public model list and opens an issue when they fall behind; a person updates them (see
 CONTRIBUTING.md, "Keeping the model knowledge current").

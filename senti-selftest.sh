@@ -415,6 +415,11 @@ V2="$(dry_field 'd["url"].split("/")[2]+" "+d["body"]["model"]' WF_TEXT_MODEL=gp
 [ "$V2" = "api.openai.com gpt-6.1-terra" ] && ok "a config.sh pin outranks ai.pref and keeps its pair (no mixed provider/model)" || bad "pin + ai.pref gave '$V2'"
 V3="$(dry_field 'd["url"].split("/")[2]+" "+d["body"]["model"]')"
 [ "$V3" = "api.anthropic.com claude-sonnet-5-5" ] && ok "ai.pref selects provider and model" || bad "ai.pref gave '$V3'"
+# A hand-edited ai.pref with one kind's model only: the other kind uses the same model (as a
+# config.sh pin does), never another provider's default. Text went to Anthropic, screenshots to OpenAI.
+printf 'text_model=claude-haiku-5-5\n' > "$CFG/ai.pref"; printf 'x' > "$SBT/one.png"
+V5="$(dry_field 'd["url"].split("/")[2]+" "+d["body"]["model"]' SENTI_IMG="$SBT/one.png")"
+[ "$V5" = "api.anthropic.com claude-haiku-5-5" ] && ok "ai.pref with only a text model sends screenshots to that model too" || bad "ai.pref text_model only: a screenshot request went to '$V5'"
 printf 'provider=evil;rm -rf x\ntext_model=$(touch pwned)\n' > "$CFG/ai.pref"
 V4="$(dry_field 'd["url"].split("/")[2]')"
 [ "$V4" = "api.openai.com" ] && [ ! -e "$SB/pwned" ] && [ ! -e "pwned" ] && ok "a bad ai.pref line is refused, never run" || bad "bad ai.pref gave '$V4'"
@@ -1926,6 +1931,12 @@ if [ "$CI" = 1 ] && [ -f "$SRC/uninstall.sh" ]; then
 fi
 
 echo "── upkeep ──"
+# Projects whose names have no ASCII letters or digits all had the same (empty) session key.
+SENTI_IN="first project private turn" bash "$CFG/senti-session.sh" note "uni$$" "日本 — t" prompt >/dev/null 2>&1
+UR="$(bash "$CFG/senti-session.sh" recall "uni$$" "中文 — t" 2>/dev/null)$(bash "$CFG/senti-session.sh" recall "uni$$" "日本 — t" 2>/dev/null)"
+case "$UR" in *"first project private turn"*"first project private turn"*) bad "PRIVACY: session memory of one non-ASCII project was recalled in another" ;;
+  *"first project private turn"*) ok "projects named without ASCII letters keep separate session memory" ;; *) bad "session memory of a non-ASCII project was not recalled at all" ;; esac
+/bin/rm -f "$HOME"/.cache/senti/sessions/*uni$$* 2>/dev/null
 # Found by the bug hunt of 15 Dec 2026, each reproduced first.
 LH="$SBT/falsehome"; mkdir -p "$LH/.config"; cp -R "$CFG" "$LH/.config/senti"
 printf 'WF_SOUNDS=1\n[ -d "/no/such/folder" ]\nfalse\n[ -d "/no/such/folder" ] && WF_VAULT="/no/such/folder"\n' > "$LH/.config/senti/config.local.sh"
