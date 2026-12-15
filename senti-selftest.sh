@@ -428,6 +428,8 @@ V4="$(dry_field 'd["url"].split("/")[2]')"
 E1="$(dry_field 'd["body"]["output_config"]["effort"]' SENTI_PROVIDER=anthropic SENTI_EFFORT=none)"
 E2="$(dry_field 'd["body"]["reasoning_effort"]' SENTI_MODEL=gpt-6.1-sol SENTI_EFFORT=none)"
 E3="$(dry_field 'd["body"]["reasoning_effort"]' SENTI_MODEL=gpt-6-luna SENTI_EFFORT=none)"
+EM="$(dry_field 'd["body"]["reasoning_effort"]' SENTI_MODEL=gpt-6-luna SENTI_EFFORT=max)/$(dry_field 'd["body"]["reasoning_effort"]' SENTI_MODEL=gpt-6.3-astra SENTI_EFFORT=none)"
+[ "$EM" = "xhigh/low" ] && ok "OpenAI never gets effort max (it answers 400): max is sent as xhigh, and gpt-6.3-astra none as low" || bad "effort clamp for OpenAI gave '$EM'"
 [ "$E1/$E2/$E3" = "low/low/none" ] && ok "effort clamps to what each model accepts (Claude none→low, gpt-6.1-sol none→low, luna none)" \
                                   || bad "effort clamp gave $E1/$E2/$E3"
 # Prompt with a screenshot has its own opt-in effort; Context keeps WF_VISION_EFFORT; unset, both are low.

@@ -240,7 +240,9 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
   (estimated from price and the A/B, not yet measured with the KB layer); vs gpt-4o-mini
   vision at 3.3s, **37k tokens** and $0.0056 (it tokenizes images far more expensively).
   - `minimal` effort is **rejected** by gpt-5.x and gpt-6 — gpt-6-luna takes
-    `none|low|medium|high|xhigh|max` (default `medium`, so always pass one).
+    `none|low|medium|high|xhigh` (default `medium`, so always pass one; `max` answered 400 on every
+    OpenAI model through chat completions on 15 Dec 2026 and was taken out of the registry, so the adapter
+    clamps it to `xhigh`).
   - `none` measured 2.2x cheaper and 1.8x faster than `low` at an identical eval score on the
     prompt-rewrite task: rewriting is transformation, not reasoning. Judging candidates *is*
     reasoning, so `senti-judge.sh` overrides to `low`.

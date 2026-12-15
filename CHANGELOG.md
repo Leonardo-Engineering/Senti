@@ -6,14 +6,23 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ### Fixed
 
+- Effort `max` was listed for the OpenAI models, but OpenAI answers 400 for it. It is now treated as
+  `xhigh`.
 - A hand-edited `ai.pref` with only `text_model` sent text to that model and screenshots to another
   provider's default. Both now go to the model you named.
 - Projects whose names have no ASCII letters or digits shared one session memory. Each has its own now.
 - A Notion toggle heading spelled `senti` in lower case was not read.
 - `senti-judge.sh` with `SENTI_JUDGE_MODEL` alone sent a Claude model id to OpenAI (eval tool only).
 
+### Added
+
+- `gpt-6.3-astra` and `gpt-6.2-sol` can be picked for OpenAI. Each answered a live request on
+  15 December 2026.
+
 ### Changed
 
+- The model list was checked against each lab's own pages on 15 December 2026. No listed model is
+  deprecated and no listed price changed.
 - README says that the Anthropic and OpenRouter requests are tested offline only.
 
 ## [1.5.1] 2026-12-15

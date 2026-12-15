@@ -6,7 +6,7 @@ title_word: chatgpt|codex
 title_exact: chatgpt\.com
 frontier: gpt-6-astra
 daily: gpt-6-sol
-updated: 2026-11-15
+updated: 2026-12-15
 ---
 
 ## Prompting rules
@@ -162,6 +162,15 @@ Earlier research (GPT-5.x, August 2026):
 - https://hidekazu-konishi.com/entry/openai_gpt_model_release_timeline.html
 - https://aiwiki.ai/wiki/openai_responses_api
 
+Read 15 Dec 2026 (OpenAI's own pages), for the GPT-6.2 Sol and GPT-6.3 Astra sections:
+
+- https://developers.openai.com/api/docs/models/gpt-6.3-astra
+- https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra.md
+- https://developers.openai.com/api/docs/models/gpt-6.2-sol
+- https://developers.openai.com/api/docs/guides/latest-model/gpt-6.2-astra
+- https://developers.openai.com/api/docs/guides/reasoning
+- https://developers.openai.com/api/docs/pricing
+
 ## Inject
 (Compact digest — this is the ONLY section injected into a live prompt. Keep it under ~900 chars; the sections above are human reference. Distilled from the rules and anti-patterns above.)
 - Do NOT add "think step by step" or any hand-written reasoning scaffold: GPT-6 and GPT-5.x reason internally, so explicit CoT wastes reasoning tokens and can conflict with it.
@@ -241,6 +250,33 @@ prompting guide is written from this model's behavior. When the prompt is going 
 - **Ask for prose if you want prose.** It defaults to lists, tables and Markdown.
 - **Make the priority of instructions explicit.** Unclear or conflicting guidance can make it
   pause and block work early.
+
+## Model: gpt-6.3-astra
+
+OpenAI's current top model (OpenAI's model page and GPT-6.3 Astra guide, read 15 Dec 2026).
+Effort runs from `low` to `xhigh` through chat completions; there is no `none`. OpenAI's guide
+treats it as a drop-in for GPT-6.2 Astra with the same settings. When the prompt is going here:
+
+- **Start from the prompt you have and take broad format and style instructions out one at a
+  time.** OpenAI's migration advice is to remove, not add.
+- **Say who the text is for and what it is for.** The guide asks for the audience and purpose
+  of any writing task.
+- **Ask for the answer without the reasoning.** The guide says to leave internal reasoning out
+  of what is returned.
+- **Invite it to weigh a disagreement on the merits.** By default it should not simply defer
+  when you push back.
+
+## Model: gpt-6.2-sol
+
+The newer Sol, at the price of `gpt-6.1-sol` (OpenAI's model page and GPT-6.2 guide, read
+15 Dec 2026). No `none` effort: OpenAI says to move `none` and `minimal` users to `low`. When
+the prompt is going here:
+
+- **Keep the opening of the prompt unchanged between requests and add new instructions at the
+  end.** OpenAI ties this to cache hits and to reasoning carried across turns.
+- **Put stable instructions first, in a developer message.** The guide prefers that to
+  top-level instructions.
+- **Leave sampling settings out.** `temperature`, `top_p` and `logprobs` are to be removed.
 
 ## Model: gpt-6-sol
 app: chatgpt
