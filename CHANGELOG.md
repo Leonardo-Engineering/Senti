@@ -11,6 +11,9 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ### Fixed
 
+- Opening the menu-bar menu started 4 helper processes; it now starts 1.
+- If a helper script could not be started, the turn waited 75 seconds before giving your words back. It now
+  does so at once.
 - With the macOS Keychain locked, an AI turn waited up to 20 seconds and then asked for a key. It now waits
   once (5 seconds) and says the Keychain is locked.
 - A screenshot that could not be shrunk was sent at full size. Now it is not sent: Prompt goes on with your

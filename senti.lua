@@ -40,6 +40,8 @@ wf.SHOT    = wf.HOME .. "/.cache/senti/screen.png"
 wf.AUTH    = wf.HOME .. "/.config/senti/senti-mic-auth"  -- AVFoundation mic-permission helper
 wf.MODELSH = wf.HOME .. "/.config/senti/senti-model.sh"
 wf.LOG     = wf.HOME .. "/Library/Logs/senti.log"
+-- A path inside a shell string for hs.execute: single-quoted, with any quote in it escaped ($HOME can hold one).
+function wf.shq(s) return "'" .. tostring(s):gsub("'", "'\\''") .. "'" end
 wf.BASH    = "/bin/bash"
 wf.VCSH    = wf.HOME .. "/.config/senti/senti-voicecheck.sh"  -- the voice check engine
 wf.VCDIR   = wf.HOME .. "/.cache/senti/voicecheck"            -- its takes, only while the window is open
@@ -1686,7 +1688,13 @@ end
 -- setEnvironment replaces the environment wholesale, so re-supply what the scripts need.
 function wf.runScript(args, spoken, cb)
   local t = hs.task.new(wf.BASH, cb, args)
-  if not t then wf.log("runScript: could not create task"); return nil end
+  if not t then
+    wf.log("runScript: could not create task")
+    -- The turn's callback must still run (as a failure), or the turn sits in "working" until
+    -- the 75 s watchdog.
+    if cb then hs.timer.doAfter(0, function() cb(127, "", "") end) end
+    return nil
+  end
   t:setEnvironment({
     HOME = wf.HOME,
     PATH = "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin",
@@ -2524,8 +2532,8 @@ end
 -- Poll briefly for the async screenshot — a very short utterance can outrun the
 -- ~200ms screencapture. cb(true) if it appears within ~1s, else cb(false).
 function wf.awaitShot(tries, cb)
-  local f = io.open(wf.SHOT, "r")
-  if f then f:close(); cb(true); return end
+  -- A file that exists but is still empty is a capture in progress, not a screenshot.
+  if (hs.fs.attributes(wf.SHOT, "size") or 0) > 0 then cb(true); return end
   if tries <= 0 then cb(false); return end
   wf.shotTimer = hs.timer.doAfter(0.25, function() wf.shotTimer = nil; wf.awaitShot(tries - 1, cb) end)   -- on wf.*: never collected
 end
@@ -3020,7 +3028,7 @@ local function aiMenu()
 end
 
 -- Dictation: the speech model, the language, and the two dictation settings.
-local function dictationMenu(curModel, curLang)
+local function dictationMenu(curModel, curLang, hasParakeet)
   local en = (curLang == "en")
   local items = {
     { title = "Accurate", checked = (curModel == "accurate"), tooltip = "Whisper large-v3-turbo. The default.", fn = function()
@@ -3037,8 +3045,7 @@ local function dictationMenu(curModel, curLang)
         hs.task.new(wf.BASH, function() wf.notify("Fast mode on", 2) end, {wf.MODELSH, "fast"}):start()
       end },
     (function()
-      local has = hs.execute(wf.BASH .. " '" .. wf.MODELSH .. "' has-parakeet"):gsub("%s+", "") == "yes"
-      if not has then return { title = "Parakeet (Not Installed)", disabled = true, tooltip = "An optional download: see the README." } end
+      if not hasParakeet then return { title = "Parakeet (Not Installed)", disabled = true, tooltip = "An optional download: see the README." } end
       return { title = "Parakeet", checked = (curModel == "parakeet"), tooltip = "About 0.4 s, 25 languages, no vocabulary hint. Whisper stays loaded as the fallback.", fn = function()
         if wf.engineBusy() then return end
         wf.notify("Switching to Parakeet…")
@@ -3055,7 +3062,7 @@ local function dictationMenu(curModel, curLang)
         wf.log("prefs: mute_recording=" .. (wf.prefs.mute_recording and "1" or "0"))
         wf.notify(wf.prefs.mute_recording and "Sound is muted while you record,\nand restored when you stop." or "Senti will not mute sound while recording.", 4, wf.TONE.ok)
       end },
-    { title = "Edit Snippets…", fn = function() hs.execute("/usr/bin/open -t '" .. wf.SNIPPETS .. "'") end },
+    { title = "Edit Snippets…", fn = function() hs.execute("/usr/bin/open -t " .. wf.shq(wf.SNIPPETS)) end },
   }
   return items
 end
@@ -3101,7 +3108,7 @@ local function troubleshootingMenu()
   return {
     { title = "Test Microphone…", fn = function() wf.testMic() end },
     { title = "Allow Screen Recording…", tooltip = "Context mode, and screenshots in Prompt mode.", fn = function()
-        hs.execute("/usr/sbin/screencapture -x -m '" .. wf.SHOT .. "' 2>/dev/null")  -- nudges the prompt
+        hs.execute("/usr/sbin/screencapture -x -m " .. wf.shq(wf.SHOT) .. " 2>/dev/null")  -- nudges the prompt
         wf.notify("System Settings ▸ Privacy ▸ Screen Recording →\nenable Hammerspoon, then relaunch it", 5, wf.TONE.warn)
         hs.execute("/usr/bin/open 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'")
       end },
@@ -3111,20 +3118,24 @@ local function troubleshootingMenu()
     { title = "Write Diagnostics to Log", fn = function()
         wf.diagToLog(); wf.notify("Diagnostics written to senti.log", 3, wf.TONE.ok)
       end },
-    { title = "Open Log", fn = function() hs.execute("/usr/bin/open '" .. wf.LOG .. "'") end },
+    { title = "Open Log", fn = function() hs.execute("/usr/bin/open " .. wf.shq(wf.LOG)) end },
   }
 end
 
+if wf.bar then pcall(function() wf.bar:delete() end) end   -- this file run twice in one Lua state: never 2 icons
 wf.bar = hs.menubar.new()
 local function menu()
   -- Re-read the key status in the background each time the menu opens, so a key set or
   -- cleared from Terminal shows up by the next open (this one is built from the cache).
   wf.refreshKeys()
-  local serverUp = hs.execute(wf.BASH .. " '" .. wf.DICTATE .. "' server"):gsub("%s+","") == "up"
+  -- One process for the engine state, model, language and Parakeet (it was 4 on every open).
+  local st = hs.execute(wf.BASH .. " " .. wf.shq(wf.MODELSH) .. " menu") or ""
+  local sUp, curModel, curLang, sPk = st:match("^(%S+)%s+(%S+)%s+(%S+)%s+(%S+)")
+  local serverUp = (sUp == "up")
   local tapOn = wf.flagWatcher and wf.flagWatcher:isEnabled()
-  local curModel = hs.execute(wf.BASH .. " '" .. wf.MODELSH .. "' current"):gsub("%s+","")
-  local curLang = hs.execute(wf.BASH .. " '" .. wf.MODELSH .. "' lang current"):gsub("%s+","")
-  if curLang == "" then curLang = "en" end
+  curModel = curModel or ""
+  if not curLang or curLang == "" then curLang = "en" end
+  local hasParakeet = (sPk == "yes")
   local items = {}
   local function add(t) items[#items + 1] = t end
   if not serverUp then
@@ -3159,7 +3170,7 @@ local function menu()
   add({ title = "Paste Last Result", disabled = (n == 0), tooltip = (n > 0) and (n .. " characters, kept for 5 minutes. ⌃⌥L") or "Nothing kept.",
         fn = function() wf.pasteLast() end })
   add({ title = "-" })
-  add({ title = "Dictation", menu = dictationMenu(curModel, curLang) })
+  add({ title = "Dictation", menu = dictationMenu(curModel, curLang, hasParakeet) })
   add({ title = "AI", menu = aiMenu() })
   add({ title = "Keyboard Shortcuts", menu = shortcutsMenu() })
   add({ title = "-" })
@@ -3339,7 +3350,7 @@ function wf.diag()
     wf.flagWatcher and tostring(wf.flagWatcher:isEnabled()) or "nil",
     tostring(hs.accessibilityState()),
     #hs.hotkey.getHotkeys(),
-    hs.execute(wf.BASH.." '"..wf.DICTATE.."' server"):gsub("%s+",""),
+    hs.execute(wf.BASH .. " " .. wf.shq(wf.DICTATE) .. " server"):gsub("%s+",""),
     io.open(wf.HOME .. "/.cache/senti/allow-ipc") and "ON(dev)" or "off",
     tostring(wf.secureInput()))
 end

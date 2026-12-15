@@ -150,7 +150,7 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
 | `senti-brain.sh` | notes → capped digests through ONE gate: Obsidian hub (default), `--retrieve`, `--notion`; `--preview` shows what would be sent |
 | `senti-eval.sh` | eval harness over `eval/cases.txt`; `ab <A> <B>` with a base-vs-base row |
 | `senti-selftest.sh` | the full check suite — run before believing anything works |
-| `senti-model.sh` | speech model switch (Accurate, Fast, Parakeet) and the language (`lang <code|auto>`) |
+| `senti-model.sh` | speech model switch (Accurate, Fast, Parakeet), the language (`lang <code|auto>`), and `menu`: the one status line the menu-bar menu reads |
 | `senti-config.sh` | installs the shipped `config.sh` and carries user settings into `config.local.sh` |
 | `senti-voicecheck.sh` | the voice check's engine: takes in `~/.cache/senti/voicecheck/<id>/` heard through `senti-dictate.sh` (`start`/`stop`/`transcribe`), names tested on the user's own takes (`analyze`: a fix only for the same non-word form twice (not in /usr/share/dict/words AND unknown to macOS's spell checker via osascript, words in env; no digits; no answer = no fix), a hint only if it fixes its own takes and no other take gets a repeat, an inserted name or a new mistake; a name the answer to the question spells one way and its own takes another saves nothing, status `spelling`, since a kept misheard suggestion would otherwise save `vercel\|Verzil`), `save` appends to `replacements.txt` (`\|Name` = hint only), `clear` |
 | `senti-serve.sh` | the launchd entry point of the warm whisper server |
@@ -179,7 +179,9 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
   strips spinner glyphs and unread counts before the focus comparison; `wf.runCommand` hands back when focus
   moved BEFORE it reads a selection; a pinned model drives both kinds even with the provider pinned; text cut
   by bytes must drop a split UTF-8 character; `stop` waits up to 0.5 s for `start`'s pidfile. Known and left (traced, not reproducible without real hardware or a locked keychain): a sox that needs SIGKILL
-  leaves an unfinished WAV that can be gated as a tap; a muted output device that disconnects mid-turn can come
+  leaves an unfinished WAV (checked 15 Dec 2026 with a sox killed mid-write: the header holds a placeholder
+  length, and both `sox stat` and whisper-server read the file to its end, so only the last unflushed buffer is
+  lost; the "gated as a tap" case did not reproduce); a muted output device that disconnects mid-turn can come
   back muted; with 2 keyboards `watchHold` may read the other one's flags. Also left:
   the focus check ignores counts and leading symbols, so 2 tabs of ONE window titled "Untitled (1)" and
   "Untitled (2)" compare equal (chosen over refusing to type when an unread count changes);
