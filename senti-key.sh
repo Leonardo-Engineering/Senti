@@ -109,7 +109,8 @@ _sk_run() {
   local secs="$1"; shift
   /usr/bin/perl -e 'alarm shift; exec @ARGV or exit 127' "$secs" "$(_sk_sec)" "$@"
 }
-# _sk_kc_get <provider> → key on stdout. 0 found, 1 no item, 19 locked or unavailable.
+# _sk_kc_get <provider> → key on stdout. 0 found, 1 no item, 19 unavailable, 20 timed out
+# (locked: the read blocked on a password dialog until the alarm).
 _sk_kc_get() {
   _sk_kc_path_ok && [ -x "$(_sk_sec)" ] || return 19
   local v rc
@@ -118,7 +119,8 @@ _sk_kc_get() {
   case "$rc" in
     0)  printf '%s' "$v"; return 0 ;;
     44) return 1 ;;                  # errSecItemNotFound: no such item
-    *)  return 19 ;;                 # 142 = alarm (locked), or the keychain is unusable
+    142) return 20 ;;                # the alarm fired: locked
+    *)  return 19 ;;                 # the keychain is unusable
   esac
 }
 # _sk_kc_put <provider> <key>: write, then prove it by reading it back byte for byte.
@@ -157,9 +159,12 @@ senti_key_read() {
   local p="$1" f v rc
   if [ "${SENTI_KEY_FOR:-}" = "$p" ] && [ -n "${SENTI_KEY_VALUE:-}" ]; then return 0; fi
   SENTI_KEY_VALUE=""; SENTI_KEY_SOURCE="none"; SENTI_KEY_FOR="$p"; SENTI_KEY_KC=""
-  v="$(_sk_kc_get "$p")"; rc=$?
+  # A locked Keychain is asked ONCE per process: every further read would wait out the same alarm
+  # (the auto tier used to pay it per provider, then once more for the call).
+  if [ "${SENTI_KC_LOCKED:-}" = 1 ]; then rc=20; else v="$(_sk_kc_get "$p")"; rc=$?; fi
   if [ "$rc" = 0 ] && [ -n "$v" ]; then SENTI_KEY_VALUE="$v"; SENTI_KEY_SOURCE="keychain"; return 0; fi
-  [ "$rc" = 19 ] && SENTI_KEY_KC="unavailable"
+  [ "$rc" = 20 ] && SENTI_KC_LOCKED=1
+  { [ "$rc" = 19 ] || [ "$rc" = 20 ]; } && SENTI_KEY_KC="unavailable"
   f="$(senti_key_file "$p")"
   if [ -f "$f" ]; then
     v="$(/usr/bin/tr -d '[:space:]' < "$f" 2>/dev/null)"
@@ -364,7 +369,7 @@ cmd_migrate() {
       else echo "kept the $p key file: the Keychain already holds a different $p key, which Senti uses"; fi
       continue
     fi
-    if [ "$krc" = 19 ]; then echo "could not migrate $p: $KC_MSG"; rc=19; continue; fi
+    if [ "$krc" = 19 ] || [ "$krc" = 20 ]; then echo "could not migrate $p: $KC_MSG"; rc=19; continue; fi
     if ! senti_key_ok "$k"; then
       echo "kept the $p key file: the key has characters the Keychain step does not accept"; continue
     fi

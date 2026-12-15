@@ -102,7 +102,7 @@ shasum -a 256 -c SHA256SUMS
 
 - **Accessibility** (to see the hold keys and type): usually prompted on first use.
 - **Microphone**: menu-bar icon → *Troubleshooting → Test Microphone…* → Allow.
-- **Screen Recording** (only for Context, and for Prompt with screenshots): menu-bar icon →
+- **Screen Recording** (only for Context, and for Prompt and Command while **Use Screenshots in Prompt** is on): menu-bar icon →
   *Troubleshooting → Allow Screen Recording…*, then relaunch Hammerspoon.
 
 **Language.** English by default. Pick another language, or automatic detection, in the menu bar
@@ -112,11 +112,13 @@ does not know falls back to English). The opening phrases that ask for more cont
 Prompt mode ("think hard", "today let's work on") are English only.
 
 **Fast model (optional).** For a faster, English-only model, download it (148 MB) and switch in the
-menu bar (**Dictation → Fast**). This download is not checksum-verified:
+menu bar (**Dictation → Fast**). The last line checks the file against the SHA-256 its publisher lists
+(read on 15 December 2026) and must print `OK`; if it does not, delete the file:
 
 ```bash
 curl -L -o ~/.local/share/whisper-models/ggml-base.en.bin \
   https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin
+echo "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002  $HOME/.local/share/whisper-models/ggml-base.en.bin" | shasum -a 256 -c -
 ```
 
 **Parakeet (optional).** NVIDIA's Parakeet model runs through the `parakeet-cli` that Homebrew's
@@ -130,8 +132,7 @@ Parakeet fails or takes longer than 10 seconds (`WF_PARAKEET_TIMEOUT`, 1 to 30).
 ```bash
 curl -L -o ~/.local/share/whisper-models/ggml-parakeet-tdt-0.6b-v3-q8_0.bin \
   https://huggingface.co/ggml-org/parakeet-GGUF/resolve/main/ggml-parakeet-tdt-0.6b-v3-q8_0.bin
-shasum -a 256 ~/.local/share/whisper-models/ggml-parakeet-tdt-0.6b-v3-q8_0.bin
-# 4d64e9e96c2792186d072fde0034df0ad670cf680a2f53069052ead827fd600e
+echo "4d64e9e96c2792186d072fde0034df0ad670cf680a2f53069052ead827fd600e  $HOME/.local/share/whisper-models/ggml-parakeet-tdt-0.6b-v3-q8_0.bin" | shasum -a 256 -c -
 ```
 
 The model is NVIDIA's `parakeet-tdt-0.6b-v3` (CC-BY-4.0), converted by the whisper.cpp project.
@@ -168,7 +169,7 @@ shell history.
 
 ## Voice check
 
-New, not in a release yet (see CHANGELOG.md, Unreleased). On a first install, before the key panel, a short voice check opens (about 2 minutes; the menu bar's
+On a first install, before the key panel, a short voice check opens (about 2 minutes; the menu bar's
 **Voice Check…** runs it again). You read 2 sentences, answer 1 question, and say the names you use
 (projects, tools, people), each twice: up to 10 names of up to 4 words and 40 characters, in plain letters, digits, spaces,
 `.`, `'` and `-` (no accented letters yet). Senti hears every take with its own dictation path, shows what it
@@ -643,6 +644,7 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
 - `senti-voicecheck.sh`: the voice check's takes, the name tests on your own recordings, and saving what you keep.
 - `senti-ai.sh`: the one AI call, text and vision, for every provider. Prepends the operating layer.
 - `senti-key.sh`: stores, tests and reports keys (Keychain), and picks the provider and model.
+- `senti-lib.sh`: the context both Prompt paths share, and what is prepared at key-down.
 - `senti-target.sh` / `senti-session.sh` / `senti-brain.sh`: per-model notes (off by default), per-window memory, notes.
 - `senti-prompt.sh`: Prompt mode without a screenshot.
 - `senti-vision.sh`: Context, and Prompt with a screenshot.

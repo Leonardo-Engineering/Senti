@@ -33,7 +33,7 @@ fi
 
 # Downscale the retina screenshot with sips (built-in; no python deps) so the API
 # call is fast and cheap: full-res ~3000px/4MB → a ~1536px JPEG that keeps on-screen
-# text readable. Falls back to the original if sips fails.
+# text readable. If sips fails, nothing is sent (see below).
 # Prompt mode's key-down prefetch (senti-lib.sh, senti_shot_prefetch) usually did this
 # already, with the same command: use its copy when the screenshot is still the very file
 # it downscaled. Otherwise start sips NOW, in the background, so it overlaps the prompt
@@ -74,8 +74,12 @@ fi
 
 if [ -n "$SIPS_PID" ]; then
   if ! wait "$SIPS_PID" || [ ! -s "$SMALL" ]; then
+    # sips failed: the full-size capture is never sent in its place (fail closed). Prompt takes
+    # the text path; Context cannot work without the screen, so it fails and the words are handed back.
     rm -f "$SMALL"; trap - EXIT
-    SMALL="$SHOT"; MIME="image/png"   # sips failed → send original PNG, labeled correctly
+    echo "$(date '+%F %T') vision: screenshot could not be downscaled, not sent, $KIND" >> "${WF_LOG:-/dev/null}"
+    [ "$KIND" = "prompt" ] && exec bash "$HOME/.config/senti/senti-prompt.sh"
+    exit 3
   fi
 fi
 

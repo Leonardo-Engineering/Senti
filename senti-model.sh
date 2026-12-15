@@ -2,6 +2,7 @@
 # Switch the transcription model or the spoken language.
 #   senti-model.sh fast | accurate | parakeet | current | has-parakeet
 #   senti-model.sh lang <code|auto> | lang current
+#   senti-model.sh menu      one line for the menu: <up|down> <model> <language> <parakeet yes|no>
 # The model lives in the warm server, so changing it restarts the server. The language is sent
 # with each request, so changing it restarts the server only when the model has to change too
 # (the Fast model is English only).
@@ -19,6 +20,13 @@ case "${1:-current}" in
     [ -f "$WF_PARAKEET_MODEL" ] && [ -x "$WF_PARAKEET_CLI" ] || { echo "parakeet: the model file or parakeet-cli is missing (see the README)" >&2; exit 1; }
     echo parakeet > "$WF_MODEL_PREF" ;;
   current)  case "$(cat "$WF_MODEL_PREF" 2>/dev/null)" in fast) echo fast;; parakeet) [ "${WF_ENGINE:-whisper}" = parakeet ] && echo parakeet || echo accurate;; *) echo accurate;; esac; exit 0 ;;
+  menu)
+    # Everything the menu-bar menu needs, in one process: it used to spawn 4 on every open, each
+    # sourcing config.sh, on Hammerspoon's main thread.
+    "$WF_CURL" -s -o /dev/null -m 1 "$WF_URL/" 2>/dev/null && s=up || s=down
+    case "$(cat "$WF_MODEL_PREF" 2>/dev/null)" in fast) m=fast;; parakeet) [ "${WF_ENGINE:-whisper}" = parakeet ] && m=parakeet || m=accurate;; *) m=accurate;; esac
+    [ -f "$WF_PARAKEET_MODEL" ] && [ -x "$WF_PARAKEET_CLI" ] && k=yes || k=no
+    echo "$s $m $WF_LANG $k"; exit 0 ;;
   has-parakeet) [ -f "$WF_PARAKEET_MODEL" ] && [ -x "$WF_PARAKEET_CLI" ] && echo yes || echo no; exit 0 ;;
   lang)
     case "${2:-current}" in

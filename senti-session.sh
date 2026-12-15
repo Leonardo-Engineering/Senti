@@ -101,6 +101,16 @@ $TURNS"
       fi
       rmdir "$BR" 2>/dev/null
     fi
+    # The log grows for ever otherwise. Past WF_LOG_MAX_KB (5 MB) it becomes senti.log.1, replacing
+    # the previous one, and a new mode 600 log starts. It holds counts, never speech, either way.
+    LMAX="${WF_LOG_MAX_KB:-5120}"; case "$LMAX" in ''|*[!0-9]*) LMAX=5120 ;; esac
+    if [ "$LMAX" -gt 0 ] && [ -f "${WF_LOG:-}" ] && [ ! -L "$WF_LOG" ]; then
+      LSZ="$(/usr/bin/stat -f '%z' "$WF_LOG" 2>/dev/null)"; case "$LSZ" in ''|*[!0-9]*) LSZ=0 ;; esac
+      if [ "$LSZ" -gt $((LMAX * 1024)) ]; then
+        /bin/mv -f "$WF_LOG" "$WF_LOG.1" && ( umask 077; : > "$WF_LOG" ) && /bin/chmod 600 "$WF_LOG" "$WF_LOG.1" \
+          && echo "$(date '+%F %T') log: started a new file, the previous one is senti.log.1" >> "$WF_LOG"
+      fi
+    fi
     N=0
     if [ -d "$DIR" ]; then
       while IFS= read -r f; do

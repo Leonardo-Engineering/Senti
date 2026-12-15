@@ -60,7 +60,11 @@ if [ -n "$PREF" ] && [ "$PREF" != "auto" ]; then
     [ -f "$f" ] || continue
     [ "$(fm "$f" family)" = "$PREF" ] && { CHOSEN="$f"; break; }
   done
-elif [ -n "$HINT" ] || [ -n "$TITLE" ]; then
+  # A pref that names no known family (a typo, a file that was removed) used to end here with
+  # nothing chosen, which silently turned the notes off. Say so and detect the app instead.
+  [ -n "$CHOSEN" ] || echo "$(date '+%F %T') target: target.pref names no known family, using the app" >> "${WF_LOG:-/dev/null}"
+fi
+if [ -z "$CHOSEN" ] && { [ -n "$HINT" ] || [ -n "$TITLE" ]; }; then
   # App name first: a whole-word match of the file's `match:` regex ("Grok", "ChatGPT", a model id).
   if [ -n "$HINT" ]; then
     for f in "$KB"/*.md; do

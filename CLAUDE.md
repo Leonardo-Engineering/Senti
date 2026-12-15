@@ -56,7 +56,7 @@ This repo is the **source**. It is not where the app runs. `./install.sh` deploy
 
 | Repo file | Deploys to |
 |---|---|
-| `senti-*.sh`, `config.sh`, `ai-models.json`, `vocabulary.txt`, `replacements.txt`, `prompts/`, `eval/` | `~/.config/senti/` |
+| `senti-*.sh`, `config.sh`, `ai-models.json`, `vocabulary.txt`, `replacements.txt`, `snippets.txt`, `brain-map.txt`, `prompts/`, `eval/` | `~/.config/senti/` |
 | `senti.lua` | `~/.hammerspoon/init.lua` |
 | `io.senti.server.plist` (with `__HOME__` substituted) | `~/Library/LaunchAgents/` |
 | `app/` | `~/Applications/Senti.app` |
@@ -150,7 +150,7 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
 | `senti-brain.sh` | notes → capped digests through ONE gate: Obsidian hub (default), `--retrieve`, `--notion`; `--preview` shows what would be sent |
 | `senti-eval.sh` | eval harness over `eval/cases.txt`; `ab <A> <B>` with a base-vs-base row |
 | `senti-selftest.sh` | the full check suite — run before believing anything works |
-| `senti-model.sh` | speech model switch (Accurate, Fast, Parakeet) and the language (`lang <code|auto>`) |
+| `senti-model.sh` | speech model switch (Accurate, Fast, Parakeet), the language (`lang <code|auto>`), and `menu`: the one status line the menu-bar menu reads |
 | `senti-config.sh` | installs the shipped `config.sh` and carries user settings into `config.local.sh` |
 | `senti-voicecheck.sh` | the voice check's engine: takes in `~/.cache/senti/voicecheck/<id>/` heard through `senti-dictate.sh` (`start`/`stop`/`transcribe`), names tested on the user's own takes (`analyze`: a fix only for the same non-word form twice (not in /usr/share/dict/words AND unknown to macOS's spell checker via osascript, words in env; no digits; no answer = no fix), a hint only if it fixes its own takes and no other take gets a repeat, an inserted name or a new mistake; a name the answer to the question spells one way and its own takes another saves nothing, status `spelling`, since a kept misheard suggestion would otherwise save `vercel\|Verzil`), `save` appends to `replacements.txt` (`\|Name` = hint only), `clear` |
 | `senti-serve.sh` | the launchd entry point of the warm whisper server |
@@ -160,7 +160,7 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
 | `uninstall.sh` (repo only) | asks, then removes the LaunchAgent, restores `init.lua`, removes app, cache, logs; asks again for keys and models |
 
 - **Engine:** `whisper-cpp` (brew) kept warm in Metal by launchd `io.senti.server`
-  (`senti-serve.sh`). base.en (Fast ~0.2s) / large-v3-turbo-q5 (Accurate). Model choice
+  (`senti-serve.sh`). base.en (Fast, 0.2 to 0.4 s) / large-v3-turbo-q5 (Accurate). Model choice
   in `~/.cache/senti/model.pref` via `senti-model.sh`.
 - **Language:** `WF_LANG` resolves env / `config.local.sh` → `~/.cache/senti/lang.pref` (menu, via
   `senti-model.sh lang <code|auto>`, read with `read`, never sourced, validated) → `en`. It rides EACH
@@ -178,9 +178,10 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
   `.claude/tmp/team/audit3-*-report.md` and `scratch/audit3-*/`. Rules that came out of it: `wf.titleHead`
   strips spinner glyphs and unread counts before the focus comparison; `wf.runCommand` hands back when focus
   moved BEFORE it reads a selection; a pinned model drives both kinds even with the provider pinned; text cut
-  by bytes must drop a split UTF-8 character; `stop` waits up to 0.5 s for `start`'s pidfile. Known and left (traced, not reproducible without real hardware or a locked keychain): a locked login
-  keychain on the auto tier costs up to 4 alarms of 5 s and ends as exit 10, not 19; a sox that needs SIGKILL
-  leaves an unfinished WAV that can be gated as a tap; a muted output device that disconnects mid-turn can come
+  by bytes must drop a split UTF-8 character; `stop` waits up to 0.5 s for `start`'s pidfile. Known and left (traced, not reproducible without real hardware or a locked keychain): a sox that needs SIGKILL
+  leaves an unfinished WAV (checked 15 Dec 2026 with a sox killed mid-write: the header holds a placeholder
+  length, and both `sox stat` and whisper-server read the file to its end, so only the last unflushed buffer is
+  lost; the "gated as a tap" case did not reproduce); a muted output device that disconnects mid-turn can come
   back muted; with 2 keyboards `watchHold` may read the other one's flags. Also left:
   the focus check ignores counts and leading symbols, so 2 tabs of ONE window titled "Untitled (1)" and
   "Untitled (2)" compare equal (chosen over refusing to type when an unread count changes);
@@ -221,7 +222,8 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
   - Exit codes, kept by every wrapper and mapped to notices in senti.lua: 10 no key,
     11 key refused (401/403; the log gets a fixed string, never the provider's message),
     12 quota, 13 model not offered, 14 declined, 15 network, 16 server error, 17 empty
-    answer, 18 request rejected. Redirects are refused (the key never follows one).
+    answer, 18 request rejected, 19 the Keychain is locked and no key file exists (a locked Keychain is
+    asked once per call, `SENTI_KC_LOCKED`; before 15 Dec 2026 the auto tier waited 4 alarms and said "add a key"). Redirects are refused (the key never follows one).
   - `SENTI_AI_DRYRUN=1` prints the request with `[key]` and `<N bytes>`: no key, no network.
   - One `ai:` log line per call, counts only (provider, model, effort, ms, tokens, key
     source). `~/.cache/senti/last-request.json` (600) names the parts of the last request
@@ -500,6 +502,12 @@ hostile input, not a remote attacker. Verified defenses — don't regress them:
   section → cap). Every path that can send note text goes through it; there is no background
   upload any more. Never send a raw note. The bridge is off unless `WF_BRAIN=1`, and it reads
   only the folders listed in `WF_BRAIN_DIRS` (no default list), never `People/`.
+  Rules added 15 Dec 2026 after a reproduced bug hunt (each has a self-test check): `People` is refused
+  as a path component of a map entry and as a subfolder of a listed folder, not only by retrieval; a
+  `brain-map.txt` key that IS the project wins over an earlier key that is one of its words (2 passes,
+  Obsidian and Notion); a Notion toggle heading named Senti ends at the toggle (a heading line is
+  appended after its children); `senti_fence` strips `<<<` and `>>>` until none are left (one pass
+  turned `<<>>><` into `<<<`, and the `sent:` counters then stopped early and under-counted).
   `brain-map.txt` entries obey it too (no `..`, no absolute paths, no escaping symlinks).
 - **Keys:** Keychain first (`security` calls run under a perl `alarm`, so a locked keychain
   costs seconds and exit 19, never a hung dictation), mode-600 file as the fallback. Lua never
@@ -529,7 +537,7 @@ hostile input, not a remote attacker. Verified defenses — don't regress them:
   local account or a page reaching 127.0.0.1:8090 can make it load a bad model and exit;
   launchd restarts it. Denial of service only — it cannot read audio.
 - **No speech in the log:** `senti.log` is `600` and logs char counts, not transcripts
-  (`WF_DEBUG=1` for full text). It's never rotated, so never put content there by default —
+  (`WF_DEBUG=1` for full text). Past 5 MB (`WF_LOG_MAX_KB`) the session sweep moves it to `senti.log.1`, replacing the previous one, so up to 10 MB stays on disk: never put content there by default —
   window titles included (bias and brain lines log counts and note names, not the title).
 - **Cache artefacts** (audio, screenshots, selection) are swept by *pattern* at end-of-turn,
   startup, and a 60s backstop. Same-uid can read them regardless of mode, so the defense is the
@@ -541,6 +549,15 @@ hostile input, not a remote attacker. Verified defenses — don't regress them:
 - **Mic TCC:** sox uses CoreAudio-HAL, which macOS *silently mutes* (peak `0.000000`)
   when Hammerspoon lacks Microphone permission — no prompt. Fix path is the Swift/AVFoundation
   helper `senti-mic-auth.swift` (`--probe` / `--request`), which triggers the real TCC prompt.
+- **No dictation while the speech engine reloads (15 Dec 2026).** `wf.engineSwitch` (model and language
+  switches) and Restart Speech Engine are counted apart (`wf.engineSwitches`, `wf.engineRestarting`: with one flag a
+  finished language change ended a restart's refusal); `wf.engineRefuse` then refuses a hold with a notice,
+  because a turn that found no server lost its audio. They clear when the switch ends, when the server answers,
+  and on a 45 s timer so the refusal can never stay on. `wf.engineBusy` is the other direction.
+  Same day: the cancel callback sweeps the cache only when idle (a late one deleted the next recording's
+  audio), and Command's Cmd+C waits for held modifiers, then checks focus again before it copies.
+- **`config.local.sh` is sourced with `|| true`:** a false last line (`[ -d X ] && WF_VAULT=X`) made
+  `senti-serve.sh` (set -e) exit before starting the server, and launchd restarted it for ever.
 - **`hs.eventtap` must live on a global** (`wf.flagWatcher`) or Lua GC collects it and
   hold-to-talk silently dies. A 5s watchdog re-arms it. Don't make it file-local.
 - **macOS ships bash 3.2:** referencing an empty array under `set -u` throws. Use
@@ -588,7 +605,7 @@ bash ~/.config/senti/senti-selftest.sh          # full suite: engine, transcript
 bash senti-selftest.sh --ci                     # from a checkout: offline sandbox only (throwaway HOME + keychain); CI runs this
 bash ~/.config/senti/senti-key.sh status        # provider, model, key presence and source (never the key)
 bash ~/.config/senti/senti-dictate.sh server    # → server up/down
-hs -c 'return wf.diag()'                        # state / eventtap / mic / model
+hs -c 'return wf.diag()'                        # state / eventtap / mic / model (only after `touch ~/.cache/senti/allow-ipc` and a reload; ipc is off by default)
 tail -f ~/Library/Logs/senti.log                # runtime log
 python3 tools/prompt-eval.py check                # from a checkout: eval cases and craft examples are well-formed (no network)
 bash ~/.config/senti/senti-eval.sh ab base kb     # LEGACY A/B (prompt text, no reference); use tools/prompt-eval.py

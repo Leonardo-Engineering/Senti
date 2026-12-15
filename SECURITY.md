@@ -108,10 +108,6 @@ Each line names the code that does it, so you can check it.
   which clipboard managers that follow that convention skip, and written for this Mac only (the macOS
   option that keeps an item off Universal Clipboard). If that write fails Senti falls back to the marks
   alone, and Universal Clipboard can then sync the text. Not yet confirmed with a second device.
-- **A full screenshot if scaling fails.** If `sips` cannot shrink the screenshot, the original PNG is
-  sent instead (`senti-vision.sh`).
-- **The optional Fast model download has no checksum.** The `curl` line in the README for
-  `ggml-base.en.bin` does not verify the file.
 - **A Notion digest lives on disk for a while.** It is reused for `WF_NOTION_TTL_MIN` (10) minutes so
   heavy turns do not wait on Notion, and deleted at the next read, the next Prompt key press or the
   session sweep (at launch and every 30 minutes) after that. It holds only what the gate allows.
@@ -121,8 +117,8 @@ Each line names the code that does it, so you can check it.
 - Tools come from Homebrew: `whisper-cpp`, `sox`, `resvg` and the Hammerspoon cask. Senti does not
   vendor any third-party code.
 - The default speech model comes from Hugging Face and is checked against a SHA-256 in `install.sh`.
-  The 2 optional models (`base.en` and Parakeet) are downloads you make yourself and no code checks
-  them; the README gives Parakeet's SHA-256 to compare by hand.
+  The 2 optional models (`base.en` and Parakeet) are downloads you make yourself; the README gives a
+  `shasum -c` line for each, with the SHA-256 their publisher lists. No Senti code checks them.
 - At run time Senti calls only the AI provider you chose: when you use an AI mode, and when it checks
   a key (`senti-key.sh test`), which reads the provider's free model or key list. The self-test and
   the eval scripts (`tools/prompt-eval.py`, `senti-judge.sh`) call OpenAI `gpt-6-luna` for their judges

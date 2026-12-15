@@ -33,7 +33,7 @@
 #     default list, and the Obsidian bridge is off unless WF_BRAIN=1.
 #   - Notes and folders that resolve outside the listed folders, including through
 #     symlinks, are ignored and logged as "ignored (outside the allowlist)".
-#   - Digest is hard-capped (WF_BRAIN_MAX chars). A note (or Notion page) can control
+#   - Digest is hard-capped (WF_BRAIN_MAX bytes). A note (or Notion page) can control
 #     exactly what Senti sees by adding a "Senti" heading: then ONLY that section is used.
 #   - The log says "brain: prepared" when a digest is built (for Obsidian that happens at
 #     key-down, when nothing has left the Mac) and senti-lib.sh logs "sent: vault" or
@@ -191,8 +191,17 @@ trim() { local s="$1"; s="${s#"${s%%[![:space:]]*}"}"; printf '%s' "${s%"${s##*[
 NOTE=""
 # Newline-separated because the vault path contains spaces.
 DIRS="${WF_BRAIN_DIRS:-}"
+# is_people <path>: a folder named People (any letter case: the volume ignores case) is one of its
+# components. Asked of the path as typed AND of the resolved path (inside_roots), so a symlink
+# into People, a PEOPLE/ spelling or a listed folder that is People itself are all refused.
+is_people() {
+  local lp; lp="$(printf '%s' "/$1/" | /usr/bin/tr 'A-Z' 'a-z')"
+  case "$lp" in */people/*) return 0 ;; esac
+  return 1
+}
 in_allowlist() {   # vault-relative path inside an allowlisted dir, no escape hatches
   case "$1" in /*|*..*) return 1 ;; esac
+  is_people "$1" && return 1                                 # never People/, at any depth
   local rel
   while IFS= read -r rel; do
     case "$1" in "$rel"/*) return 0 ;; esac
@@ -220,8 +229,11 @@ realnote() {   # realnote <file> -> its real path, if it resolves to a regular f
 }
 ROOTS=""
 inside_roots() {   # inside_roots <real path> -> 0 when it sits under a resolved listed folder
-  local r
+  local r vr
   [ -n "$1" ] || return 1
+  # The part below the vault decides: a vault that itself lives under some "People" folder is fine.
+  vr="$(realdir "$VAULT")"; [ -n "$vr" ] || vr="$VAULT"
+  case "$1" in "$vr"/*) is_people "${1#"$vr"/}" && return 1 ;; *) is_people "$1" && return 1 ;; esac
   while IFS= read -r r; do
     [ -n "$r" ] || continue
     case "$1" in "$r"/*) return 0 ;; esac
@@ -258,20 +270,26 @@ EOF
   # Map entries obey the same allowlist as the scan below; they were a way around it
   # (People/ notes, or ../ out of the vault entirely). Notion entries are not vault paths
   # and are skipped here, before the allowlist check (which would log them).
+  # Two passes, like the folder scan: a key that IS the project (MK=2) on any line beats a key that
+  # is only some of its words. In one pass "acme web" got the note mapped for "acme" whenever that
+  # line came first (found 15 Dec 2026).
+  local WANTK
   if [ -f "$MAP" ]; then
+   for WANTK in 2 1; do
     while IFS='|' read -r k v || [ -n "$k" ]; do
       case "$k" in ''|\#*) continue ;; esac
       [ -n "$v" ] || continue          # no "|": not a vault entry ("project = notion:..." lines)
       k="$(trim "$k")"; v="$(trim "$v")"
       case "$v" in notion:*) continue ;; esac
-      in_allowlist "$v" || { ignored "map entry for '$k'"; continue; }
-      if key_matches "$k"; then
+      in_allowlist "$v" || { [ "$WANTK" = 2 ] && ignored "map entry for '$k'"; continue; }
+      if key_matches "$k" && [ "$MK" = "$WANTK" ]; then
         { [ -f "$VAULT/$v" ] || [ -L "$VAULT/$v" ]; } || continue
         RP="$(realnote "$VAULT/$v")"
         inside_roots "$RP" || { ignored "map entry for '$k'"; continue; }
         NOTE="$RP"; PROJDIR="${RP%/*}"; return 0
       fi
     done < "$MAP"
+   done
   fi
 
   # 2. Allowlisted dirs, matched by normalized name (either contains the other). All the
@@ -302,6 +320,7 @@ EOF
       NB="${norms[$i]}"; i=$((i+1))
       base="${d%/}"; base="${base##*/}"
       [ "${#NB}" -lt 3 ] && continue
+      [ "$NB" = "people" ] && continue      # never People/, even inside a listed folder
       match_kind "$NB" "${wnorms[$((i-1))]}"
       [ "$MK" = "$WANT" ] && M=1 || M=0
       if [ "$M" = "1" ]; then
@@ -380,7 +399,7 @@ for i in range(0, len(data) - 1, 2):
     if r is None or rp != p or not d.strip():
         continue
     rel = rp[len(r) + 1:].split("/")
-    if "People" in rel or any(x.startswith(".") for x in rel):
+    if any(x.lower() == "people" for x in rel) or any(x.startswith(".") for x in rel):
         continue
     recs.append((rp, d))
 if not recs or root_of(proj) is None:
@@ -441,8 +460,9 @@ retrieve_pick() {
 # Lines: "project|notion:<ref>" or "project = notion:<ref>". The ref and the key are only
 # ever compared here and handed on in the environment; neither is logged.
 notion_ref() {
-  local line k v
+  local line k v WANTK
   [ -f "$MAP" ] || return 0
+  for WANTK in 2 1; do               # an exact key on any line first, as in resolve_hub
   while IFS= read -r line || [ -n "$line" ]; do
     case "$line" in ''|\#*) continue ;; esac
     case "$line" in
@@ -452,9 +472,10 @@ notion_ref() {
     esac
     v="$(trim "$v")"
     case "$v" in notion:*) ;; *) continue ;; esac
-    key_matches "$(trim "$k")" || continue
+    key_matches "$(trim "$k")" && [ "$MK" = "$WANTK" ] || continue
     printf '%s' "${v#notion:}"; return 0
   done < "$MAP"
+  done
 }
 # notion_page_id <ref> → the page id as 32 lowercase hex characters, or nothing. Accepts a
 # bare id (with or without dashes) or a notion.so / notion.site URL: the id is the last 32
@@ -598,8 +619,16 @@ try:
     lines = []
     for b in top:
         lines += lines_of(b)
-        for c in kids.get(str(b.get("id", "")).lower(), []):
-            lines += lines_of(c)
+        bty = b.get("type")
+        gated_toggle = bty in HEAD and (b.get(bty) or {}).get("is_toggleable") and GATED.match(rich(b).strip())
+        if gated_toggle:
+            # Its children when they were read; the closing line ALWAYS (an empty toggle, or a third
+            # gated toggle whose children are not fetched, must not take in what follows it).
+            for c in (kids.get(str(b.get("id", "")).lower()) or []):
+                lines += lines_of(c)
+            # The section is what is INSIDE the toggle. A heading of the same level closes it, so
+            # the blocks that follow the toggle on the page are not read as part of it.
+            lines.append("#" * HEAD[bty] + " (after the toggle)")
     done(0, lines)
 except Late:
     done(14)
@@ -630,7 +659,8 @@ notion_digest() {
   ttl="$(notion_ttl)"
   cf="$BCACHE/notion-$pid.txt"
   if [ "$ttl" -gt 0 ] && [ -f "$cf" ] && [ -n "$(/usr/bin/find "$cf" -mmin "-$ttl" 2>/dev/null)" ]; then
-    NDIGEST="$(head -c "$MAX" < "$cf")"
+    # Cut by bytes without splitting a UTF-8 character (WF_BRAIN_MAX lowered while the cache is fresh).
+    NDIGEST="$(SENTI_BD_MAX="$MAX" /usr/bin/perl -0777 -e 'my $m = $ENV{SENTI_BD_MAX}; my $s = <STDIN> // ""; if (length($s) > $m) { $s = substr($s, 0, $m); for (1..3) { my $c = $s; last if utf8::decode($c); chop $s } } print $s' < "$cf")"
     blog "notion page ${pid:0:8} read from the cache, ${#NDIGEST} chars"
     [ -n "$NDIGEST" ] || NSTATE="$NLABEL has nothing to send."
     return 0

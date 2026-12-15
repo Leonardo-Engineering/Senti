@@ -36,8 +36,18 @@ WF_CONFIG_VERSION=10
 # (and launchd restarted the speech server forever). wf_read_local restores the caller's -u.
 wf_read_local() {
   [ -f "$HOME/.config/senti/config.local.sh" ] || return 0
-  case $- in *u*) set +u; . "$HOME/.config/senti/config.local.sh"; set -u ;;
-             *)   . "$HOME/.config/senti/config.local.sh" ;; esac
+  # "|| true": the file's last line may be false (a guarded line such as [ -d X ] && WF_VAULT=X),
+  # and a caller running set -e (senti-serve.sh) then exited before starting the speech server.
+  # -e is switched off for the read as well: in bash 3.2 "|| true" does not stop exit-on-error
+  # inside a sourced file, so a bare failing line ([ -d /nope ]) still ended the caller.
+  local had_u=0 had_e=0
+  case $- in *u*) had_u=1 ;; esac
+  case $- in *e*) had_e=1 ;; esac
+  set +u; set +e
+  . "$HOME/.config/senti/config.local.sh" || true
+  [ "$had_u" = 1 ] && set -u
+  [ "$had_e" = 1 ] && set -e
+  return 0
 }
 wf_read_local
 
@@ -128,6 +138,7 @@ WF_RUN="${WF_RUN:-$HOME/.cache/senti}"
 WF_AUDIO="$WF_RUN/capture.wav"
 WF_PIDFILE="$WF_RUN/sox.pid"
 WF_LOG="$HOME/Library/Logs/senti.log"
+# WF_LOG_MAX_KB=5120                         # past this size the log becomes senti.log.1; 0 = never
 
 # --- AI modes (prompt / command / context) ---
 # Three providers behind one adapter (senti-ai.sh): OpenAI, Anthropic and OpenRouter. The
@@ -224,7 +235,7 @@ WF_TARGET_PREF="${WF_TARGET_PREF:-$HOME/.cache/senti/target.pref}"
 # WF_BRAIN=1
 # WF_BRAIN_DIRS=$'Projects\nWork'              # vault folders it may read, one per line
 # WF_VAULT="$HOME/Documents/Obsidian Vault"
-# WF_BRAIN_MAX=700                            # digest cap, chars
+# WF_BRAIN_MAX=700                            # digest cap, bytes
 # Retrieval, also off by default: on a heavy turn, add ONE more note from the same project
 # folder, the best keyword match (SQLite FTS5, in memory, nothing stored) for what you said,
 # capped at WF_BRAIN_MAX like the main note. Needs WF_BRAIN=1. On a synthetic vault it found

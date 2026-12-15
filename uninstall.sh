@@ -15,7 +15,7 @@
 #                                                  made inside Senti's file are kept there.
 #   ~/Applications/Senti.app (and ~/Desktop/Senti.app if you made that copy)
 #   ~/.cache/senti                                 audio, screenshots, session memory
-#   ~/Library/Logs/senti.log, senti-server.log
+#   ~/Library/Logs/senti.log, senti.log.1, senti-server.log
 # Asked separately:
 #   ~/.config/senti plus the io.senti items in your macOS Keychain (your API keys and Notion token)
 #   ~/.local/share/whisper-models                  the speech models (other tools may use them)
@@ -149,7 +149,7 @@ fi
 # 3. The app, the cache (it holds audio and screenshots while a turn runs) and the logs.
 rm -rf "$HOME/Applications/Senti.app" "$HOME/Desktop/Senti.app"
 rm -rf "$HOME/.cache/senti"
-rm -f "$HOME/Library/Logs/senti.log" "$HOME/Library/Logs/senti-server.log"
+rm -f "$HOME/Library/Logs/senti.log" "$HOME/Library/Logs/senti.log.1" "$HOME/Library/Logs/senti-server.log"
 echo "✓ removed Senti.app, ~/.cache/senti and the logs"
 
 # 3b. Senti told Hammerspoon to hide its Dock and menu bar icons and to open at login. Put the
@@ -180,7 +180,7 @@ if [ -d "$CFG" ]; then
     fi
     rm -rf "$CFG"
     # senti-key.sh sources config.sh (which creates the cache folder) and logs each clear
-    rm -rf "$HOME/.cache/senti"; rm -f "$HOME/Library/Logs/senti.log"
+    rm -rf "$HOME/.cache/senti"; rm -f "$HOME/Library/Logs/senti.log" "$HOME/Library/Logs/senti.log.1"
     if [ -z "$KC_LEFT" ]; then
       echo "✓ removed ~/.config/senti and Senti's Keychain items"
     else

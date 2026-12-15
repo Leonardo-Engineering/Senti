@@ -4,11 +4,52 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ## [Unreleased]
 
+### Changed
+
+- The README's download lines for the 2 optional speech models now check each file against its publisher's
+  SHA-256.
+- `senti.log` no longer grows for ever: past 5 MB it becomes `senti.log.1` (one previous file is kept).
+  `WF_LOG_MAX_KB` in `config.local.sh` changes the size; 0 turns it off.
+
+### Fixed
+
+- Notes bridge (off unless you turned it on), each found in a review on 15 December 2026:
+  - A `brain-map.txt` line whose key was one word of the project name could win over the line for the
+    exact project, so a heavy turn carried another project's note or Notion page. The exact key now wins.
+  - A folder named `People` inside a listed folder, or a map line pointing into one, was read. `People`
+    (in any letter case) is now refused wherever it appears in a note's path below the vault, as typed
+    and after symlinks are followed.
+  - In Notion, text placed after a toggle heading named Senti, outside the toggle, was sent with it
+    (also when the toggle was empty).
+  - Note text could rebuild the fence's own brackets inside the fence. The fence still held (its end
+    marker carries a random code), but the log then under-counted what was sent.
+- A dictation started while the speech engine was reloading (a model or language switch, Restart Speech
+  Engine) failed and its audio was deleted. The hold is now refused with a notice until the engine answers.
+- Cancelling a recording and dictating again within about a second could delete the new recording
+  before it was transcribed.
+- Hands-free Command (⌃⌥C) copied the selection while ⌃⌥ could still be down. It now waits for the keys
+  to come up, as pasting does.
+- With `fn_command=1`, the start-up notice still said Fn dictates.
+- A line in `config.local.sh` that returned false (such as `[ -d X ] && WF_VAULT=X` on a Mac
+  without that folder) stopped the speech server from starting, so dictation died with no message.
+- A filler removed at the start of a sentence left the sentence in lower case ("We shipped it. Um, then
+  we tested it." was typed as "We shipped it. then we tested it.").
+- The vocabulary hint lost accented letters in a project name ("Café Zürich" became "Caf Zrich"), and
+  repeated a name written as `heard | Name` with spaces around the bar.
+- `WF_TAIL_MS` with a leading zero (`08`) gave no tail at all.
+- Opening the menu-bar menu started 4 helper processes; it now starts 1.
+- If a helper script could not be started, the turn waited 75 seconds before giving your words back. It now
+  does so at once.
+- With the macOS Keychain locked, an AI turn waited up to 20 seconds and then asked for a key. It now waits
+  once (5 seconds) and says the Keychain is locked.
+- A screenshot that could not be shrunk was sent at full size. Now it is not sent: Prompt goes on with your
+  words alone, and Context stops and hands your words back.
+
 ## [1.5.0] 2026-12-09
 
 ### Added
 
-- A voice check: on a first install, before the key panel, a window (and the menu's **Voice check…**) has you
+- A voice check: on a first install, before the key panel, a window (and the menu's **Voice Check…**) has you
   read 2 sentences, answer 1 question and say the names you use, each twice, then shows per name what Senti
   will do and saves only what you keep. It never promises the names will always be right. Its engine
   (`senti-voicecheck.sh`) hears short
