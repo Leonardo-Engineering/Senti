@@ -115,7 +115,10 @@ sub digest {
   # the digest even when empty, and nothing falls through to the broader sources below.
   my $d = section($t, "(?i:Senti|Sanele)");
   if (!defined $d) {
-    $d = section($t, "(?i:For future Claude)");   # any letter case, like Senti above
+    $d = section($t, "For future Claude");
+    # Then any letter case. The exact one first: a title "# for future claude" above the real
+    # section won otherwise, and its section is the whole note.
+    $d = section($t, "(?i:For future Claude)") if !defined $d;
     # An empty one falls through to the first lines below: except for a Notion page
     # (SENTI_BD_STRICT), where an empty section the author made sends nothing.
     $d = undef if defined $d && $d !~ /\S/ && !$ENV{SENTI_BD_STRICT};
