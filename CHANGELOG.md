@@ -9,16 +9,21 @@ All notable changes to Senti. Dates are in US Eastern time.
 - Effort `max` was listed for the OpenAI models, but OpenAI answers 400 for it. It is now treated as
   `xhigh`.
 - Notion: an empty toggle named For future Claude sent the first lines of the page, and the line Senti
-  adds to close a toggle could be sent as text. Both found in a review of 1.5.1.
-- Restart Speech Engine pressed twice ended the "engine is restarting" refusal early, and a voice-check
-  take could start during a reload.
+  adds to close a toggle could be sent as text (also when the size cap cut it, or from a digest 1.5.1
+  had cached). Both found in a review of 1.5.1. A For future Claude heading is now matched in any
+  letter case, in Notion and in Obsidian notes, and Senti toggles are read before those.
+- Restart Speech Engine pressed twice ended the "engine is restarting" refusal early (also when the
+  first press had a check in flight), and a voice-check take could start during a reload.
 - A `config.local.sh` that set a variable named `had_e` or `had_u` changed the shell options of the
   script reading it (introduced in 1.5.1).
 - A hand-edited `ai.pref` with only `text_model` sent text to that model and screenshots to another
-  provider's default. Both now go to the model you named.
-- Projects whose names have no ASCII letters or digits shared one session memory. Each has its own now.
+  provider's default. Both now go to the model you named. The same holds for a file with only
+  `vision_model`: text goes to that model too.
+- Projects whose names have no ASCII letters or digits shared one session memory, and so did names
+  that differ only in an accented letter. Each has its own now.
 - A Notion toggle heading spelled `senti` in lower case was not read.
-- `senti-judge.sh` with `SENTI_JUDGE_MODEL` alone sent a Claude model id to OpenAI (eval tool only).
+- `senti-judge.sh` with `SENTI_JUDGE_MODEL` alone sent a Claude model id to OpenAI, and with
+  `SENTI_JUDGE_PROVIDER` alone sent `gpt-6-luna` to that provider (eval tool only).
 
 ### Added
 

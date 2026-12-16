@@ -3040,6 +3040,7 @@ local function restartEngine()
   local function poll(left)
     if not wf.engineRestarting or gen ~= wf.engineRestartGen then return end
     local t = hs.task.new(wf.BASH, function(_, out)
+      if gen ~= wf.engineRestartGen then return end   -- a poll already running when Restart was pressed again
       if (out or ""):gsub("%s+", "") == "up" or left <= 0 then wf.engineRestartEnd(); return end
       wf.engineWaitTimer = hs.timer.doAfter(1, function() wf.engineWaitTimer = nil; poll(left - 1) end)   -- on wf.*: never collected
     end, { wf.DICTATE, "server" })

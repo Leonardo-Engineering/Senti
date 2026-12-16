@@ -115,7 +115,7 @@ sub digest {
   # the digest even when empty, and nothing falls through to the broader sources below.
   my $d = section($t, "(?i:Senti|Sanele)");
   if (!defined $d) {
-    $d = section($t, "For future Claude");
+    $d = section($t, "(?i:For future Claude)");   # any letter case, like Senti above
     # An empty one falls through to the first lines below: except for a Notion page
     # (SENTI_BD_STRICT), where an empty section the author made sends nothing.
     $d = undef if defined $d && $d !~ /\S/ && !$ENV{SENTI_BD_STRICT};
@@ -129,6 +129,8 @@ sub digest {
   $d =~ s/\A(?:[ \t]*\n)+//;
   $d =~ s/\n+\z//;
   my @o = split /\n/, $d, -1;
+  # The closing line of a Notion toggle is structure, never text: out BEFORE the cap, or a cut one stays.
+  @o = grep { !/^#{1,6} \(after the toggle\)$/ } @o if $ENV{SENTI_BD_STRICT};
   for (@o) { s/\[\[[^\]|]*\|([^\]]*)\]\]/$1/g; s/\[\[([^\]]*)\]\]/$1/g; $_ = substr($_, 0, 100000); }
   $d = substr(join("\n", @o), 0, $max);
   # the cut is in bytes: drop a UTF-8 character it split, or the request carries a broken byte
@@ -581,6 +583,7 @@ HEAD = {"heading_1": 1, "heading_2": 2, "heading_3": 3, "heading_4": 4}
 PREFIX = {"paragraph": "", "callout": "", "code": "", "bulleted_list_item": "- ", "toggle": "- ",
           "numbered_list_item": "1. ", "quote": "> ", "to_do": "- [ ] "}
 GATED = re.compile(r"(?:Senti|Sanele|For future Claude)[ \t]*\Z", re.I)   # any letter case, as the gate itself
+FIRST = re.compile(r"(?:Senti|Sanele)[ \t]*\Z", re.I)
 def rich(b):
     t = b.get(b.get("type") or "")
     if not isinstance(t, dict) or not isinstance(t.get("rich_text"), list):
@@ -610,13 +613,15 @@ try:
     # A toggle heading keeps its section inside it: read those children (Senti or For
     # future Claude headings only, at most 2), so the gate sees the section's text.
     kids = {}
-    for b in top:
-        ty = b.get("type")
-        if ty in HEAD and b.get("has_children") and (b.get(ty) or {}).get("is_toggleable") \
-           and GATED.match(rich(b).strip()) and len(kids) < 2:
-            bid = str(b.get("id", "")).lower()
-            if UUID.fullmatch(bid):
-                kids[bid] = children(bid, 1)
+    # Senti toggles first: two For future Claude toggles above one used up both reads.
+    for want in (FIRST, GATED):
+        for b in top:
+            ty = b.get("type")
+            if ty in HEAD and b.get("has_children") and (b.get(ty) or {}).get("is_toggleable") \
+               and want.match(rich(b).strip()) and len(kids) < 2:
+                bid = str(b.get("id", "")).lower()
+                if UUID.fullmatch(bid) and bid not in kids:
+                    kids[bid] = children(bid, 1)
     lines = []
     for b in top:
         lines += lines_of(b)
@@ -661,7 +666,7 @@ notion_digest() {
   cf="$BCACHE/notion-$pid.txt"
   if [ "$ttl" -gt 0 ] && [ -f "$cf" ] && [ -n "$(/usr/bin/find "$cf" -mmin "-$ttl" 2>/dev/null)" ]; then
     # Cut by bytes without splitting a UTF-8 character (WF_BRAIN_MAX lowered while the cache is fresh).
-    NDIGEST="$(SENTI_BD_MAX="$MAX" /usr/bin/perl -0777 -e 'my $m = $ENV{SENTI_BD_MAX}; my $s = <STDIN> // ""; if (length($s) > $m) { $s = substr($s, 0, $m); for (1..3) { my $c = $s; last if utf8::decode($c); chop $s } } print $s' < "$cf")"
+    NDIGEST="$(SENTI_BD_MAX="$MAX" /usr/bin/perl -0777 -e 'my $m = $ENV{SENTI_BD_MAX}; my $s = <STDIN> // ""; if (length($s) > $m) { $s = substr($s, 0, $m); for (1..3) { my $c = $s; last if utf8::decode($c); chop $s } } print $s' < "$cf" | /usr/bin/sed -E '/^#{1,6} \(after the toggle\)$/d')"   # the sed: a digest cached by 1.5.1 can hold the marker
     blog "notion page ${pid:0:8} read from the cache, ${#NDIGEST} chars"
     [ -n "$NDIGEST" ] || NSTATE="$NLABEL has nothing to send."
     return 0

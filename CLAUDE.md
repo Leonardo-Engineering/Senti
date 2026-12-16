@@ -218,7 +218,7 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
     with a key). A model alone implies its provider (`claude-*` Anthropic, `/` OpenRouter).
   - `ai-models.json` is the one registry (providers, models, prices, allowed efforts,
     `available`). The adapter clamps effort to what the model accepts (Claude has no
-    `none`; `gpt-6.1-sol` / `gpt-6-astra` reject it), so no call wastes a 400.
+    `none`; the Sol and Astra models reject it), so no call wastes a 400.
   - Exit codes, kept by every wrapper and mapped to notices in senti.lua: 10 no key,
     11 key refused (401/403; the log gets a fixed string, never the provider's message),
     12 quota, 13 model not offered, 14 declined, 15 network, 16 server error, 17 empty
@@ -278,7 +278,7 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
 - **Per-model sections (15 Nov 2026):** models of ONE family prompt differently (OpenAI's GPT-6 guide is
   written from gpt-6-astra and says guidance that helps Sol or Luna may overconstrain it; Anthropic has a
   page per model; Sonnet 5.5 and Haiku 5.5 want a verification line that Opus should not get). Each file
-  ends with `## Model: <id>` sections (about 1 to 1.5 KB each, 20 today) written ONLY from that lab's own
+  ends with `## Model: <id>` sections (about 1 to 1.5 KB each, 22 today) written ONLY from that lab's own
   pages (research reports in `.claude/tmp/team/kb-*-report.md`). Which one is injected: Claude Code's
   transcript (`cc_model`), Codex's `~/.codex/config.toml` top-level `model` key (`codex_model`, only when
   Codex is in front, value charset-checked), else the section whose `app: <regex>` line matches the app

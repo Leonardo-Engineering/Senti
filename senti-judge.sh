@@ -32,12 +32,13 @@ MODE="${1:-score}"
 AI="$HOME/.config/senti/senti-ai.sh"
 IDEA="${SENTI_IN:-}"
 DEST="${SENTI_DEST:-}"
-JM="${SENTI_JUDGE_MODEL:-gpt-6-luna}"
-# The provider defaults to openai only with the default model: SENTI_JUDGE_MODEL=claude-... alone
-# used to be sent to api.openai.com. Left empty, senti-ai.sh infers it from the model.
+JM="${SENTI_JUDGE_MODEL:-}"
+# The pair defaults to openai gpt-6-luna only when neither is set. SENTI_JUDGE_MODEL=claude-... alone
+# used to go to api.openai.com, and SENTI_JUDGE_PROVIDER=anthropic alone sent it gpt-6-luna: whichever
+# is left empty, senti-ai.sh fills in (the model's provider, or the provider's default model).
 if [ -n "${SENTI_JUDGE_PROVIDER:-}" ]; then JP="$SENTI_JUDGE_PROVIDER"
 elif [ -n "${SENTI_JUDGE_MODEL:-}" ]; then JP=""
-else JP="openai"; fi
+else JP="openai"; JM="gpt-6-luna"; fi
 JE="${WF_JUDGE_EFFORT:-low}"
 
 DIMS='Judge on: (1) faithfulness — every specific in the rough idea survives, nothing invented;

@@ -40,10 +40,12 @@ task()  { printf '%s' "$1" | /usr/bin/awk -F ' — ' '{print $2}' \
 # one window share it, and a heavy turn was handed another project's turns as "this session"
 # (15 Nov 2026). Each noted turn stores this key and recall returns only matching turns.
 # A name with no ASCII letter or digit (日本, 中文) squeezed to nothing, so every such project shared
-# one key and one was handed another's turns: those get a checksum of the name instead.
-pkey()  { local k p
+# one key and one was handed another's turns: those get a checksum of the name instead. So does any
+# name with a non-ASCII letter (Café and Cafè both squeezed to "caf"); plain ASCII names keep their key.
+pkey()  { local k p LC_ALL=C
   case "$1" in *" — "*) ;; *) return 0 ;; esac
   p="$(proj "$1")"; k="$(printf '%s' "$p" | /usr/bin/tr 'A-Z' 'a-z' | /usr/bin/tr -cd 'a-z0-9')"
+  case "$p" in *[!\ -~]*) k="" ;; esac
   if [ -z "$k" ] && [ -n "$p" ]; then k="u$(printf '%s' "$p" | /usr/bin/cksum | /usr/bin/cut -d' ' -f1)"; fi
   printf '%s' "$k"; }
 
