@@ -852,6 +852,7 @@ NEST = "91111111-aaaa-4bbb-8ccc-000000000000"
 NCUT = "a1111111-aaaa-4bbb-8ccc-000000000000"
 LFFC = "b1111111-aaaa-4bbb-8ccc-000000000000"
 STRV = "c1111111-aaaa-4bbb-8ccc-000000000000"
+DBLH = "d1111111-aaaa-4bbb-8ccc-000000000000"
 SK1, SK2, SK3 = ("c%d222222-aaaa-4bbb-8ccc-000000000000" % i for i in range(1, 4))
 LOCK = threading.Lock()
 N = [0]
@@ -885,6 +886,9 @@ PAGES = {
                     blk("heading_2", "Senti", id=SK3, has_children=True, is_toggleable=True)], None),
     (SK1, None): ([blk("paragraph", "one")], None), (SK2, None): ([blk("paragraph", "two")], None),
     (SK3, None): ([blk("paragraph", "starved-" + MARK)], None),
+    (DBLH, None): ([blk("heading_1", "for future claude"), blk("paragraph", "titlebody-" + MARK),
+                    blk("heading_2", "For future Claude"), blk("paragraph", "realffc-" + MARK),
+                    blk("heading_2", "Private"), blk("paragraph", "diary-" + MARK)], None),
     (LFFC, None): ([blk("paragraph", "lcbefore-" + MARK), blk("heading_2", "for future claude", has_children=False, is_toggleable=True),
                     blk("paragraph", "lcafter-" + MARK), blk("heading_2", "Later")], None),
     (EMPT, None): ([blk("heading_2", "Senti", has_children=False, is_toggleable=True),
@@ -946,7 +950,7 @@ else
     "nempty|notion:71111111aaaa4bbb8ccc000000000000" \
     "nffce|notion:81111111aaaa4bbb8ccc000000000000" \
     "nnest|notion:91111111aaaa4bbb8ccc000000000000" \
-    "ncut|notion:a1111111aaaa4bbb8ccc000000000000" "nlffc|notion:b1111111aaaa4bbb8ccc000000000000" "nstrv|notion:c1111111aaaa4bbb8ccc000000000000" \
+    "ncut|notion:a1111111aaaa4bbb8ccc000000000000" "nlffc|notion:b1111111aaaa4bbb8ccc000000000000" "nstrv|notion:c1111111aaaa4bbb8ccc000000000000" "ndblh|notion:d1111111aaaa4bbb8ccc000000000000" \
     "nredir|notion:51111111aaaa4bbb8ccc000000000000" > "$SBT/notion-map.txt"
   NENV=(env WF_BRAIN_NOTION=1 WF_NOTION_API="http://127.0.0.1:$NPORT" WF_BRAIN_MAP="$SBT/notion-map.txt")
   BR="$CFG/senti-brain.sh"; BC="$WF_RUN/brain"
@@ -960,7 +964,7 @@ else
   NO5="$("${NENV[@]}" SENTI_SLABEL="nnest — x" bash "$BR" --notion 2>/dev/null)"
   case "$NO5" in *"after the toggle"*) bad "the toggle's closing marker was sent as text" ;; *"outer-$NMARK"*) ok "a toggle inside a Senti section: the section is sent and the closing marker is not" ;; *) bad "nested toggle page gave: ${NO5:0:80}" ;; esac
   NO6="$("${NENV[@]}" SENTI_SLABEL="ncut — x" bash "$BR" --notion 2>/dev/null)"
-  case "$NO6" in *"(after"*) bad "a toggle's closing marker cut by the size cap was sent as text" ;; *cccc*) ok "the closing marker is removed before the size cap, so a cut one is never sent" ;; *) bad "capped toggle page gave: ${NO6:0:80}" ;; esac
+  case "$NO6" in *"## ("*) bad "a toggle's closing marker cut by the size cap was sent as text" ;; *cccc*) ok "the closing marker is removed before the size cap, so a cut one is never sent" ;; *) bad "capped toggle page gave: ${NO6:0:80}" ;; esac
   printf 'kept-%s\n## (after the toggle)\n' "$NMARK" > "$BC/notion-a1111111aaaa4bbb8ccc000000000000.txt"
   NO7="$("${NENV[@]}" SENTI_SLABEL="ncut — x" bash "$BR" --notion 2>/dev/null)"
   case "$NO7" in *"after the toggle"*) bad "a closing marker in a digest cached by an older version was sent" ;; *"kept-$NMARK"*) ok "a closing marker in an older cached digest is not sent" ;; *) bad "cached digest with a marker gave: ${NO7:0:80}" ;; esac
@@ -969,6 +973,8 @@ else
   case "$NO8" in *"lcbefore-$NMARK"*|*"lcafter-$NMARK"*) bad "PRIVACY: an empty lower-case For future Claude toggle sent the page's other text" ;; *) ok "an empty For future Claude toggle written in lower case sends nothing either" ;; esac
   NO9="$("${NENV[@]}" SENTI_SLABEL="nstrv — x" bash "$BR" --notion 2>/dev/null)"
   case "$NO9" in *"starved-$NMARK"*) ok "a Senti toggle is read even below two For future Claude toggles" ;; *) bad "two For future Claude toggles above a Senti toggle used up the reads: the Senti section was not sent" ;; esac
+  NO10="$("${NENV[@]}" SENTI_SLABEL="ndblh — x" bash "$BR" --notion 2>/dev/null)"
+  case "$NO10" in *"diary-$NMARK"*|*"titlebody-$NMARK"*) bad "PRIVACY: a lower-case title won over the exact For future Claude section and sent the rest of the page" ;; *"realffc-$NMARK"*) ok "a For future Claude heading in its exact case wins over an earlier one in another case" ;; *) bad "page with two For future Claude headings gave: ${NO10:0:80}" ;; esac
   NO3="$("${NENV[@]}" SENTI_SLABEL="nempty — x" bash "$BR" --notion 2>/dev/null)"
   case "$NO3" in *"afterempty-$NMARK"*) bad "PRIVACY: text after an EMPTY Senti toggle was sent" ;; *) ok "an empty Senti toggle sends nothing that follows it" ;; esac
   NO2="$("${NENV[@]}" SENTI_SLABEL="nbeta — x" bash "$BR" --notion 2>/dev/null)"

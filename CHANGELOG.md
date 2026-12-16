@@ -11,7 +11,8 @@ All notable changes to Senti. Dates are in US Eastern time.
 - Notion: an empty toggle named For future Claude sent the first lines of the page, and the line Senti
   adds to close a toggle could be sent as text (also when the size cap cut it, or from a digest 1.5.1
   had cached). Both found in a review of 1.5.1. A For future Claude heading is now matched in any
-  letter case, in Notion and in Obsidian notes, and Senti toggles are read before those.
+  letter case, in Notion and in Obsidian notes (one in its exact case wins over an earlier one in
+  another case), and Senti toggles are read before those.
 - Restart Speech Engine pressed twice ended the "engine is restarting" refusal early (also when the
   first press had a check in flight), and a voice-check take could start during a reload.
 - A `config.local.sh` that set a variable named `had_e` or `had_u` changed the shell options of the
