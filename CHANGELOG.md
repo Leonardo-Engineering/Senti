@@ -4,6 +4,8 @@ All notable changes to Senti. Dates are in US Eastern time.
 
 ## [Unreleased]
 
+## [1.5.2] 2026-12-16
+
 ### Fixed
 
 - Effort `max` was listed for the OpenAI models, but OpenAI answers 400 for it. It is now treated as
