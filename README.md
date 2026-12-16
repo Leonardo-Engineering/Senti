@@ -443,6 +443,10 @@ The speech model stays loaded so dictation starts fast. On the same Mac the spee
 Senti uses the provider you pick in the menu. With none picked, it uses the first provider that has a
 key: OpenAI, then Anthropic, then OpenRouter.
 
+OpenAI is the only provider Senti has been run against with a real key. The Anthropic and OpenRouter
+requests are tested offline (the request Senti builds, and how a refused key is handled), not with a live
+call. If one of them fails for you, please open an issue.
+
 Every week, `tools/models-watch.py` compares the model list and the prompting notes behind Prompt mode with
 OpenRouter's public model list and opens an issue when they fall behind; a person updates them (see
 CONTRIBUTING.md, "Keeping the model knowledge current").
@@ -450,11 +454,12 @@ CONTRIBUTING.md, "Keeping the model knowledge current").
 Add a key for any of them in the menu bar (**AI → Provider and Key…**) or with
 `bash ~/.config/senti/senti-key.sh set <provider>`, then pick a model in the same menu.
 
-Prices are US dollars per 1 million tokens, from `ai-models.json`. OpenAI prices were checked on
-11 November 2026 on [OpenAI's pricing page](https://developers.openai.com/api/docs/pricing). Anthropic prices
-were checked on 15 November 2026 on [Anthropic's pricing page](https://platform.claude.com/docs/en/about-claude/pricing). OpenRouter prices come from OpenRouter's
-model list, fetched 13 and 14 November 2026; 2 that had changed by 15 November (Kimi and DeepSeek) were updated
-that day. Through OpenRouter one key reaches models from 10 labs; the list
+Prices are US dollars per 1 million tokens, from `ai-models.json`. OpenAI and Anthropic prices were read on
+15 December 2026 on [OpenAI's pricing page](https://developers.openai.com/api/docs/pricing) and
+[Anthropic's pricing page](https://platform.claude.com/docs/en/about-claude/pricing). OpenRouter prices come from OpenRouter's
+model list, fetched 13 and 14 November 2026. A price marked `*` (Kimi, DeepSeek, GLM) is the median over the
+hosts that serve that model, read 9 December 2026, so a request can cost a little more or less. Google lists a
+higher price for `gemini-3.8-flash` from 1 January 2027 ($1.50 in, $7.50 out on its own API). Through OpenRouter one key reaches models from 10 labs; the list
 is picked from OpenRouter's catalog and its most-used models.
 
 **OpenAI**
@@ -464,7 +469,9 @@ is picked from OpenRouter's catalog and its most-used models.
 | `gpt-6-luna` | The default for text and screenshots, and the cheapest | $0.10 | $0.50 |
 | `gpt-6.1-terra` | Trickier prompts and screenshots | $1.00 | $5.00 |
 | `gpt-6.1-sol` | Complex prompts | $2.00 | $10.00 |
-| `gpt-6-astra` | Most capable, highest cost | $10.00 | $50.00 |
+| `gpt-6.2-sol` | Complex prompts, newer | $2.00 | $10.00 |
+| `gpt-6-astra` | The first Astra, highest cost | $10.00 | $50.00 |
+| `gpt-6.3-astra` | Most capable | $8.00 | $40.00 |
 
 **Anthropic**
 
@@ -483,7 +490,7 @@ is picked from OpenRouter's catalog and its most-used models.
 | `anthropic/claude-sonnet-5.5` | Claude, middle price | $2.00 | $10.00 |
 | `anthropic/claude-opus-5.5` | Claude, most capable | $4.00 | $20.00 |
 | `google/gemini-3.8-flash` | Google Gemini, a lower-cost option | $0.825 | $4.125 |
-| `google/gemini-4-hydrogen` | Google's newest Gemini | $1.50 | $7.50 |
+| `google/gemini-4-hydrogen` | Google Gemini 4 | $1.50 | $7.50 |
 | `moonshotai/kimi-k3.1-pro` | Moonshot's newest Kimi | $2.00* | $10.00* |
 | `x-ai/grok-4.7` | xAI's newest Grok | $2.00 | $6.00 |
 | `mistralai/mistral-large-4-0` | Mistral's newest large model | $0.70 | $2.10 |

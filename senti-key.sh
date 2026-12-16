@@ -237,6 +237,14 @@ senti_ai_resolve() {
   else
     _sk_read_pref
     if [ "$kind" = vision ]; then pm="$PREF_V"; else pm="$PREF_T"; fi
+    # As with a config.sh pin: with only the other kind's model in ai.pref, this kind uses it too
+    # (when it belongs to the picked provider). A hand-edited file with text_model alone sent text
+    # to that model and screenshots to another provider's default.
+    if [ -z "$pm" ]; then
+      local opm
+      if [ "$kind" = vision ]; then opm="$PREF_T"; else opm="$PREF_V"; fi
+      if [ -n "$opm" ] && { [ -z "$PREF_P" ] || [ "$(senti_infer_provider "$opm")" = "$PREF_P" ]; }; then pm="$opm"; fi
+    fi
     if [ -n "$PREF_P$pm" ]; then
       p="$PREF_P"; m="$pm"; src="ai.pref"
     else

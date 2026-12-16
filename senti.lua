@@ -2100,7 +2100,9 @@ function wf.vcTaking() return wf.vc.take ~= nil end
 -- nothing did exactly that with a single flag).
 wf.engineSwitches, wf.engineRestarting = 0, false
 function wf.engineReloading() return wf.engineSwitches > 0 or wf.engineRestarting end
-local function engineArm(secs)   -- a safety net: the refusal can never stay on for ever
+-- A safety net: the refusal can never stay on for ever. 90 s is longer than any reload can take
+-- (senti-model.sh waits at most about 60 s for the new server), so it never fires under a live one.
+local function engineArm(secs)
   if wf.engineReloadTimer then wf.engineReloadTimer:stop() end
   wf.engineReloadTimer = hs.timer.doAfter(secs, function() wf.engineReloadTimer = nil; wf.engineSwitches = 0; wf.engineRestarting = false end)
 end
@@ -2108,13 +2110,13 @@ local function engineSettle()
   if not wf.engineReloading() and wf.engineReloadTimer then wf.engineReloadTimer:stop(); wf.engineReloadTimer = nil end
 end
 function wf.engineSwitch(args, cb)
-  wf.engineSwitches = wf.engineSwitches + 1; engineArm(45)
+  wf.engineSwitches = wf.engineSwitches + 1; engineArm(90)
   local function done() wf.engineSwitches = math.max(0, wf.engineSwitches - 1); engineSettle() end
   local t = hs.task.new(wf.BASH, function(rc, out, err) done(); if cb then cb(rc, out, err) end end, args)
   if not t then done(); return nil end
   t:start(); return t
 end
-function wf.engineRestartBegin() wf.engineRestarting = true; engineArm(45) end
+function wf.engineRestartBegin() wf.engineRestarting = true; engineArm(90) end
 function wf.engineRestartEnd() wf.engineRestarting = false; engineSettle() end
 function wf.engineRefuse()
   if not wf.engineReloading() then return false end
@@ -2249,6 +2251,8 @@ function wf.vcStart(id)
   if wf.state ~= "idle" or wf.recorderStarted then
     vc.notice = "dictating"; wf.vcPush(); return
   end
+  -- A take during an engine reload would be heard by no server: refuse it like a hold.
+  if wf.engineRefuse() then return end
   vc.take, vc.takePhase, vc.takeAt, vc.notice, vc.stopAsked = id, "starting", nil, nil, nil
   vc.heard[id] = nil
   wf.vcPush()
@@ -3027,11 +3031,16 @@ local function restartEngine()
   if wf.engineBusy() then return end
   hs.execute("/bin/launchctl kickstart -k gui/$(id -u)/io.senti.server")
   wf.notify("Whisper engine restarting…")
-  -- Hold dictation off until the new server answers (asked once a second, 30 s at most).
+  -- Hold dictation off until the new server answers (asked once a second, about 30 s at most).
   wf.engineRestartBegin()
+  -- Pressed again while the first restart is still polling: only the newest poll chain may end
+  -- the refusal (the older one used to end it after its own few remaining polls).
+  wf.engineRestartGen = (wf.engineRestartGen or 0) + 1
+  local gen = wf.engineRestartGen
   local function poll(left)
-    if not wf.engineRestarting then return end
+    if not wf.engineRestarting or gen ~= wf.engineRestartGen then return end
     local t = hs.task.new(wf.BASH, function(_, out)
+      if gen ~= wf.engineRestartGen then return end   -- a poll already running when Restart was pressed again
       if (out or ""):gsub("%s+", "") == "up" or left <= 0 then wf.engineRestartEnd(); return end
       wf.engineWaitTimer = hs.timer.doAfter(1, function() wf.engineWaitTimer = nil; poll(left - 1) end)   -- on wf.*: never collected
     end, { wf.DICTATE, "server" })

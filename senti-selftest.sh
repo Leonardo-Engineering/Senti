@@ -415,6 +415,11 @@ V2="$(dry_field 'd["url"].split("/")[2]+" "+d["body"]["model"]' WF_TEXT_MODEL=gp
 [ "$V2" = "api.openai.com gpt-6.1-terra" ] && ok "a config.sh pin outranks ai.pref and keeps its pair (no mixed provider/model)" || bad "pin + ai.pref gave '$V2'"
 V3="$(dry_field 'd["url"].split("/")[2]+" "+d["body"]["model"]')"
 [ "$V3" = "api.anthropic.com claude-sonnet-5-5" ] && ok "ai.pref selects provider and model" || bad "ai.pref gave '$V3'"
+# A hand-edited ai.pref with one kind's model only: the other kind uses the same model (as a
+# config.sh pin does), never another provider's default. Text went to Anthropic, screenshots to OpenAI.
+printf 'text_model=claude-haiku-5-5\n' > "$CFG/ai.pref"; printf 'x' > "$SBT/one.png"
+V5="$(dry_field 'd["url"].split("/")[2]+" "+d["body"]["model"]' SENTI_IMG="$SBT/one.png")"
+[ "$V5" = "api.anthropic.com claude-haiku-5-5" ] && ok "ai.pref with only a text model sends screenshots to that model too" || bad "ai.pref text_model only: a screenshot request went to '$V5'"
 printf 'provider=evil;rm -rf x\ntext_model=$(touch pwned)\n' > "$CFG/ai.pref"
 V4="$(dry_field 'd["url"].split("/")[2]')"
 [ "$V4" = "api.openai.com" ] && [ ! -e "$SB/pwned" ] && [ ! -e "pwned" ] && ok "a bad ai.pref line is refused, never run" || bad "bad ai.pref gave '$V4'"
@@ -423,6 +428,8 @@ V4="$(dry_field 'd["url"].split("/")[2]')"
 E1="$(dry_field 'd["body"]["output_config"]["effort"]' SENTI_PROVIDER=anthropic SENTI_EFFORT=none)"
 E2="$(dry_field 'd["body"]["reasoning_effort"]' SENTI_MODEL=gpt-6.1-sol SENTI_EFFORT=none)"
 E3="$(dry_field 'd["body"]["reasoning_effort"]' SENTI_MODEL=gpt-6-luna SENTI_EFFORT=none)"
+EM="$(dry_field 'd["body"]["reasoning_effort"]' SENTI_MODEL=gpt-6-luna SENTI_EFFORT=max)/$(dry_field 'd["body"]["reasoning_effort"]' SENTI_MODEL=gpt-6.3-astra SENTI_EFFORT=none)"
+[ "$EM" = "xhigh/low" ] && ok "OpenAI never gets effort max (it answers 400): max is sent as xhigh, and gpt-6.3-astra none as low" || bad "effort clamp for OpenAI gave '$EM'"
 [ "$E1/$E2/$E3" = "low/low/none" ] && ok "effort clamps to what each model accepts (Claude none→low, gpt-6.1-sol none→low, luna none)" \
                                   || bad "effort clamp gave $E1/$E2/$E3"
 # Prompt with a screenshot has its own opt-in effort; Context keeps WF_VISION_EFFORT; unset, both are low.
@@ -840,6 +847,12 @@ TOKEN, MARK, LOG = E["SENTI_MOCK_TOKEN"], E["SENTI_MOCK_MARK"], E["SENTI_MOCK_LO
 OK, TOG, SLOW, ERR, REDIR = ("%d1111111-aaaa-4bbb-8ccc-000000000000" % i for i in range(1, 6))
 KIDS = "61111111-aaaa-4bbb-8ccc-000000000000"
 EMPT = "71111111-aaaa-4bbb-8ccc-000000000000"
+FFCE = "81111111-aaaa-4bbb-8ccc-000000000000"
+NEST = "91111111-aaaa-4bbb-8ccc-000000000000"
+NCUT = "a1111111-aaaa-4bbb-8ccc-000000000000"
+LFFC = "b1111111-aaaa-4bbb-8ccc-000000000000"
+STRV = "c1111111-aaaa-4bbb-8ccc-000000000000"
+SK1, SK2, SK3 = ("c%d222222-aaaa-4bbb-8ccc-000000000000" % i for i in range(1, 4))
 LOCK = threading.Lock()
 N = [0]
 def blk(ty, text, **kw):
@@ -859,6 +872,21 @@ PAGES = {
                    blk("paragraph", "outside-" + MARK),
                    blk("heading_2", "Later"), blk("paragraph", "later-" + MARK)], None),
     (KIDS, None): ([blk("paragraph", "toggled-" + MARK)], None),
+    (FFCE, None): ([blk("paragraph", "ffcbefore-" + MARK), blk("heading_2", "For future Claude", has_children=False, is_toggleable=True),
+                    blk("paragraph", "ffcafter-" + MARK), blk("heading_2", "Later")], None),
+    (NEST, None): ([blk("heading_1", "Senti"), blk("paragraph", "outer-" + MARK),
+                    blk("heading_2", "For future Claude", id=KIDS, has_children=True, is_toggleable=True),
+                    blk("paragraph", "tail-" + MARK)], None),
+    (NCUT, None): ([blk("heading_1", "Senti"), blk("paragraph", "c" * (669 - len("toggled-" + MARK))),
+                    blk("heading_2", "For future Claude", id=KIDS, has_children=True, is_toggleable=True),
+                    blk("paragraph", "tail-" + MARK)], None),
+    (STRV, None): ([blk("heading_3", "for future claude", id=SK1, has_children=True, is_toggleable=True),
+                    blk("heading_3", "for future claude", id=SK2, has_children=True, is_toggleable=True),
+                    blk("heading_2", "Senti", id=SK3, has_children=True, is_toggleable=True)], None),
+    (SK1, None): ([blk("paragraph", "one")], None), (SK2, None): ([blk("paragraph", "two")], None),
+    (SK3, None): ([blk("paragraph", "starved-" + MARK)], None),
+    (LFFC, None): ([blk("paragraph", "lcbefore-" + MARK), blk("heading_2", "for future claude", has_children=False, is_toggleable=True),
+                    blk("paragraph", "lcafter-" + MARK), blk("heading_2", "Later")], None),
     (EMPT, None): ([blk("heading_2", "Senti", has_children=False, is_toggleable=True),
                     blk("paragraph", "afterempty-" + MARK), blk("heading_2", "Later")], None),
 }
@@ -916,6 +944,9 @@ else
     "nbeta = notion:21111111-aaaa-4bbb-8ccc-000000000000" \
     "nslow|notion:31111111aaaa4bbb8ccc000000000000" "nerr|notion:41111111aaaa4bbb8ccc000000000000" \
     "nempty|notion:71111111aaaa4bbb8ccc000000000000" \
+    "nffce|notion:81111111aaaa4bbb8ccc000000000000" \
+    "nnest|notion:91111111aaaa4bbb8ccc000000000000" \
+    "ncut|notion:a1111111aaaa4bbb8ccc000000000000" "nlffc|notion:b1111111aaaa4bbb8ccc000000000000" "nstrv|notion:c1111111aaaa4bbb8ccc000000000000" \
     "nredir|notion:51111111aaaa4bbb8ccc000000000000" > "$SBT/notion-map.txt"
   NENV=(env WF_BRAIN_NOTION=1 WF_NOTION_API="http://127.0.0.1:$NPORT" WF_BRAIN_MAP="$SBT/notion-map.txt")
   BR="$CFG/senti-brain.sh"; BC="$WF_RUN/brain"
@@ -924,6 +955,20 @@ else
   case "$NO" in *private-$NMARK*|*after-$NMARK*|*intro-$NMARK*) bad "Notion digest carried text outside the Senti section" ;;
     *"senti-$NMARK first fact"*"second fact"*) ok "a mapped Notion page (a notion.so URL) yields its Senti section, found on the second page of results" ;;
     *) bad "mapped Notion page gave: ${NO:0:80}" ;; esac
+  NO4="$("${NENV[@]}" SENTI_SLABEL="nffce — x" bash "$BR" --notion 2>/dev/null)"
+  case "$NO4" in *"ffcbefore-$NMARK"*|*"ffcafter-$NMARK"*) bad "PRIVACY: an empty For future Claude toggle sent the page's other text" ;; *) ok "an empty For future Claude toggle on a Notion page sends nothing" ;; esac
+  NO5="$("${NENV[@]}" SENTI_SLABEL="nnest — x" bash "$BR" --notion 2>/dev/null)"
+  case "$NO5" in *"after the toggle"*) bad "the toggle's closing marker was sent as text" ;; *"outer-$NMARK"*) ok "a toggle inside a Senti section: the section is sent and the closing marker is not" ;; *) bad "nested toggle page gave: ${NO5:0:80}" ;; esac
+  NO6="$("${NENV[@]}" SENTI_SLABEL="ncut — x" bash "$BR" --notion 2>/dev/null)"
+  case "$NO6" in *"(after"*) bad "a toggle's closing marker cut by the size cap was sent as text" ;; *cccc*) ok "the closing marker is removed before the size cap, so a cut one is never sent" ;; *) bad "capped toggle page gave: ${NO6:0:80}" ;; esac
+  printf 'kept-%s\n## (after the toggle)\n' "$NMARK" > "$BC/notion-a1111111aaaa4bbb8ccc000000000000.txt"
+  NO7="$("${NENV[@]}" SENTI_SLABEL="ncut — x" bash "$BR" --notion 2>/dev/null)"
+  case "$NO7" in *"after the toggle"*) bad "a closing marker in a digest cached by an older version was sent" ;; *"kept-$NMARK"*) ok "a closing marker in an older cached digest is not sent" ;; *) bad "cached digest with a marker gave: ${NO7:0:80}" ;; esac
+  /bin/rm -f "$BC/notion-a1111111aaaa4bbb8ccc000000000000.txt"
+  NO8="$("${NENV[@]}" SENTI_SLABEL="nlffc — x" bash "$BR" --notion 2>/dev/null)"
+  case "$NO8" in *"lcbefore-$NMARK"*|*"lcafter-$NMARK"*) bad "PRIVACY: an empty lower-case For future Claude toggle sent the page's other text" ;; *) ok "an empty For future Claude toggle written in lower case sends nothing either" ;; esac
+  NO9="$("${NENV[@]}" SENTI_SLABEL="nstrv — x" bash "$BR" --notion 2>/dev/null)"
+  case "$NO9" in *"starved-$NMARK"*) ok "a Senti toggle is read even below two For future Claude toggles" ;; *) bad "two For future Claude toggles above a Senti toggle used up the reads: the Senti section was not sent" ;; esac
   NO3="$("${NENV[@]}" SENTI_SLABEL="nempty — x" bash "$BR" --notion 2>/dev/null)"
   case "$NO3" in *"afterempty-$NMARK"*) bad "PRIVACY: text after an EMPTY Senti toggle was sent" ;; *) ok "an empty Senti toggle sends nothing that follows it" ;; esac
   NO2="$("${NENV[@]}" SENTI_SLABEL="nbeta — x" bash "$BR" --notion 2>/dev/null)"
@@ -1926,11 +1971,27 @@ if [ "$CI" = 1 ] && [ -f "$SRC/uninstall.sh" ]; then
 fi
 
 echo "── upkeep ──"
+# Projects whose names have no ASCII letters or digits all had the same (empty) session key.
+SENTI_IN="first project private turn" bash "$CFG/senti-session.sh" note "uni$$" "日本 — t" prompt >/dev/null 2>&1
+UR="$(bash "$CFG/senti-session.sh" recall "uni$$" "中文 — t" 2>/dev/null)$(bash "$CFG/senti-session.sh" recall "uni$$" "日本 — t" 2>/dev/null)"
+case "$UR" in *"first project private turn"*"first project private turn"*) bad "PRIVACY: session memory of one non-ASCII project was recalled in another" ;;
+  *"first project private turn"*) ok "projects named without ASCII letters keep separate session memory" ;; *) bad "session memory of a non-ASCII project was not recalled at all" ;; esac
+SENTI_IN="accent project private turn" bash "$CFG/senti-session.sh" note "uni$$" "Café — t" prompt >/dev/null 2>&1
+UA="$(bash "$CFG/senti-session.sh" recall "uni$$" "Cafè — t" 2>/dev/null)|$(bash "$CFG/senti-session.sh" recall "uni$$" "Café — t" 2>/dev/null)"
+case "$UA" in *"accent project"*"|"*) bad "PRIVACY: two projects that differ only in an accented letter share session memory" ;;
+  *"|"*"accent project"*) ok "projects that differ only in an accented letter keep separate session memory" ;; *) bad "session memory of an accented project was not recalled at all" ;; esac
+/bin/rm -f "$HOME"/.cache/senti/sessions/*uni$$* 2>/dev/null
+printf 'a prompt\n' > "$SBT/judge-p.txt"   # the trace shows what the judge hands the adapter (no speech in it: a fixed word)
+JD="$(SENTI_AI_DRYRUN=1 SENTI_JUDGE_PROVIDER=anthropic SENTI_IN="idea" bash -x "$CFG/senti-judge.sh" score "" "$SBT/judge-p.txt" 2>&1)"
+case "$JD" in *SENTI_MODEL=gpt-6-luna*) bad "the judge sends OpenAI's model to another provider when only the provider is set" ;; *SENTI_PROVIDER=anthropic*) ok "a judge provider set alone uses that provider's own default model" ;; *) bad "judge trace had no provider line" ;; esac
 # Found by the bug hunt of 15 Dec 2026, each reproduced first.
 LH="$SBT/falsehome"; mkdir -p "$LH/.config"; cp -R "$CFG" "$LH/.config/senti"
 printf 'WF_SOUNDS=1\n[ -d "/no/such/folder" ]\nfalse\n[ -d "/no/such/folder" ] && WF_VAULT="/no/such/folder"\n' > "$LH/.config/senti/config.local.sh"
 [ "$(HOME="$LH" /bin/bash -e -c 'source "$HOME/.config/senti/config.sh"; case $- in *e*) echo alive ;; esac' 2>/dev/null)" = alive ] \
   && ok "a config.local.sh whose last line is false does not stop a script that runs set -e (the speech server)" || bad "a false last line in config.local.sh kills set -e scripts: the speech server never starts"
+printf 'had_e=1\n_wf_rl_e=1\nWF_SOUNDS=1\n' > "$LH/.config/senti/config.local.sh"
+[ "$(HOME="$LH" /bin/bash +e -c 'source "$HOME/.config/senti/config.sh"; case $- in *e*) echo changed ;; *) echo same ;; esac' 2>/dev/null)" = same ] \
+  && ok "a config.local.sh line cannot change the reading script's shell options" || bad "a variable set in config.local.sh turned set -e on in the script that read it"
 CAPF="$(bash -c 'eval "$(/usr/bin/sed -n "/^clean_text()/,/^}/p" "$0")"; printf "%s|%s|%s" "$(WF_LANG=en clean_text "We shipped it. Um, then we tested it.")" "$(WF_LANG=en clean_text "That works? Uh, maybe not.")" "$(WF_LANG=en clean_text "I think, um, we ship iPhone builds.")"' "$CFG/senti-dictate.sh" 2>/dev/null)"
 [ "$CAPF" = "We shipped it. Then we tested it.|That works? Maybe not.|I think, we ship iPhone builds." ] && ok "a filler dropped at the start of a sentence leaves the sentence capitalised" || bad "filler at a sentence start: '$CAPF'"
 printf 'cloud md | CLAUDE.md\ncloudmd|CLAUDE.md\nsuper base | Supabase\nverzel |\n' > "$SBT/hint-rules.txt"

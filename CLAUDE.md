@@ -218,7 +218,7 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
     with a key). A model alone implies its provider (`claude-*` Anthropic, `/` OpenRouter).
   - `ai-models.json` is the one registry (providers, models, prices, allowed efforts,
     `available`). The adapter clamps effort to what the model accepts (Claude has no
-    `none`; `gpt-6.1-sol` / `gpt-6-astra` reject it), so no call wastes a 400.
+    `none`; the Sol and Astra models reject it), so no call wastes a 400.
   - Exit codes, kept by every wrapper and mapped to notices in senti.lua: 10 no key,
     11 key refused (401/403; the log gets a fixed string, never the provider's message),
     12 quota, 13 model not offered, 14 declined, 15 network, 16 server error, 17 empty
@@ -240,7 +240,9 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
   (estimated from price and the A/B, not yet measured with the KB layer); vs gpt-4o-mini
   vision at 3.3s, **37k tokens** and $0.0056 (it tokenizes images far more expensively).
   - `minimal` effort is **rejected** by gpt-5.x and gpt-6 — gpt-6-luna takes
-    `none|low|medium|high|xhigh|max` (default `medium`, so always pass one).
+    `none|low|medium|high|xhigh` (default `medium`, so always pass one; `max` answered 400 on every
+    OpenAI model through chat completions on 15 Dec 2026 and was taken out of the registry, so the adapter
+    clamps it to `xhigh`).
   - `none` measured 2.2x cheaper and 1.8x faster than `low` at an identical eval score on the
     prompt-rewrite task: rewriting is transformation, not reasoning. Judging candidates *is*
     reasoning, so `senti-judge.sh` overrides to `low`.
@@ -276,7 +278,7 @@ hold key ─▶ Hammerspoon (senti.lua) ─▶ sox records mic ─▶ SIGINT fin
 - **Per-model sections (15 Nov 2026):** models of ONE family prompt differently (OpenAI's GPT-6 guide is
   written from gpt-6-astra and says guidance that helps Sol or Luna may overconstrain it; Anthropic has a
   page per model; Sonnet 5.5 and Haiku 5.5 want a verification line that Opus should not get). Each file
-  ends with `## Model: <id>` sections (about 1 to 1.5 KB each, 20 today) written ONLY from that lab's own
+  ends with `## Model: <id>` sections (about 1 to 1.5 KB each, 22 today) written ONLY from that lab's own
   pages (research reports in `.claude/tmp/team/kb-*-report.md`). Which one is injected: Claude Code's
   transcript (`cc_model`), Codex's `~/.codex/config.toml` top-level `model` key (`codex_model`, only when
   Codex is in front, value charset-checked), else the section whose `app: <regex>` line matches the app
@@ -553,7 +555,8 @@ hostile input, not a remote attacker. Verified defenses — don't regress them:
   switches) and Restart Speech Engine are counted apart (`wf.engineSwitches`, `wf.engineRestarting`: with one flag a
   finished language change ended a restart's refusal); `wf.engineRefuse` then refuses a hold with a notice,
   because a turn that found no server lost its audio. They clear when the switch ends, when the server answers,
-  and on a 45 s timer so the refusal can never stay on. `wf.engineBusy` is the other direction.
+  and on a 90 s timer (longer than any reload) so the refusal can never stay on. A voice-check take is refused
+  the same way, and a second Restart press starts a new poll generation. `wf.engineBusy` is the other direction.
   Same day: the cancel callback sweeps the cache only when idle (a late one deleted the next recording's
   audio), and Command's Cmd+C waits for held modifiers, then checks focus again before it copies.
 - **`config.local.sh` is sourced with `|| true`:** a false last line (`[ -d X ] && WF_VAULT=X`) made
